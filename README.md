@@ -8,6 +8,26 @@ Inertia allows you to build modern, single-page React applications using classic
 
 This React starter kit utilizes React 19, TypeScript, Tailwind, and the [shadcn/ui](https://ui.shadcn.com) component library.
 
+## Menjalankan dengan Docker
+
+Service yang dijalankan: `web` (nginx, port 8000), `app` (PHP-FPM 8.3), `queue` (queue worker), dan `db` (PostgreSQL 16, port host 5433).
+
+1. Siapkan `.env` (salin dari `.env.example`), isi `APP_KEY`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, dan pengaturan mail.
+   `DB_HOST`/`DB_PORT` tidak perlu diubah, compose otomatis mengarahkannya ke container `db`.
+   Belum punya `APP_KEY`? Jalankan `docker compose run --rm --no-deps --entrypoint php app artisan key:generate --show`.
+2. Build dan jalankan: `docker compose up -d --build` (migrasi berjalan otomatis saat container `app` start).
+3. Isi data awal (sekali saja): `docker compose exec app php artisan db:seed --force`.
+4. Buka http://localhost:8000.
+
+Perintah lain:
+
+- Log: `docker compose logs -f app queue`
+- Artisan: `docker compose exec app php artisan <perintah>`
+- Stop: `docker compose down` (data database dan file unggahan tetap tersimpan di volume `pgdata` dan `storage`; tambahkan `-v` untuk ikut menghapusnya)
+
+Setelah mengubah kode, jalankan ulang `docker compose up -d --build` karena kode dan aset dibekukan di dalam image.
+Untuk production, set `COMPOSER_NO_DEV=1`, `APP_ENV=production`, dan `APP_DEBUG=false` di `.env`.
+
 ## Official Documentation
 
 Documentation for all Laravel starter kits can be found on the [Laravel website](https://laravel.com/docs/starter-kits).

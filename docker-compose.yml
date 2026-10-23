@@ -1,0 +1,74 @@
+name: lsp-management-system
+
+# Konfigurasi aplikasi diambil dari .env, hanya koneksi database yang diarahkan ke container db.
+x-app-env: &app-env
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: 5432
+
+x-app: &app
+  image: lsp-management-system-app
+  build:
+    context: .
+    target: app
+    args:
+      # default 0 agar db:seed (butuh faker) bisa jalan; set COMPOSER_NO_DEV=1 di .env untuk production
+      COMPOSER_NO_DEV: ${COMPOSER_NO_DEV:-0}
+  env_file: .env
+  volumes:
+    - storage:/var/www/html/storage
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *app
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  queue:
+    <<: *app
+    command: php artisan queue:work --tries=3 --timeout=90 --sleep=3
+    environment:
+      <<: *app-env
+    depends_on:
+      app:
+        condition: service_started
+      db:
+        condition: service_healthy
+
+  web:
+    image: lsp-management-system-web
+    build:
+      context: .
+      target: web
+    ports:
+      - "${APP_PORT:-8000}:80"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # 5433 supaya tidak bentrok dengan PostgreSQL lokal di 5432
+      - "${DB_FORWARD_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  storage:
+  pgdata:
