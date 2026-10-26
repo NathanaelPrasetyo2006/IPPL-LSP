@@ -29,7 +29,8 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 # Runtime PHP-FPM (app + queue worker)
 # ---------------------------------------------------------------------------
-FROM php:8.3-fpm-alpine AS app
+# versi patch dikunci supaya cache image lama tidak terpakai; 8.5.12 sudah memuat fix CVE-2026-109618 dan CVE-2026-109619
+FROM php:8.5.12-fpm-alpine AS app
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions pdo_pgsql intl zip bcmath opcache pcntl \
@@ -61,6 +62,6 @@ CMD ["php-fpm"]
 # ---------------------------------------------------------------------------
 # Web server (nginx) — melayani file statis di public/ dan meneruskan PHP ke app
 # ---------------------------------------------------------------------------
-FROM nginx:1.27-alpine AS web
+FROM nginx:1.30-alpine AS web
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=app /var/www/html/public /var/www/html/public

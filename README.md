@@ -10,7 +10,8 @@ This React starter kit utilizes React 19, TypeScript, Tailwind, and the [shadcn/
 
 ## Menjalankan dengan Docker
 
-Service yang dijalankan: `web` (nginx, port 8000), `app` (PHP-FPM 8.3), `queue` (queue worker), dan `db` (PostgreSQL 16, port host 5433).
+Service yang dijalankan: `web` (nginx, port 8000), `app` (PHP-FPM 8.5), `queue` (queue worker), dan `db` (PostgreSQL 16, port host 5433).
+Kedua port hanya terbuka di `127.0.0.1`. Di server, pasang reverse proxy HTTPS (mis. Caddy) ke `127.0.0.1:8000`; set `APP_BIND=0.0.0.0` hanya bila web perlu dibuka langsung tanpa proxy.
 
 1. Siapkan `.env` (salin dari `.env.example`), isi `APP_KEY`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, dan pengaturan mail.
    `DB_HOST`/`DB_PORT` tidak perlu diubah, compose otomatis mengarahkannya ke container `db`.
@@ -27,6 +28,7 @@ Perintah lain:
 
 Setelah mengubah kode, jalankan ulang `docker compose up -d --build` karena kode dan aset dibekukan di dalam image.
 Untuk production, set `COMPOSER_NO_DEV=1`, `APP_ENV=production`, dan `APP_DEBUG=false` di `.env`.
+Jangan jalankan `db:seed` di production karena membuat admin `admin@example.com` berpassword `password`; cukup `db:seed --class=NegaraSeeder --force` lalu buat akun admin sendiri.
 
 ## Official Documentation
 
