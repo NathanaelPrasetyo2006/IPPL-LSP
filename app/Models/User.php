@@ -9,6 +9,7 @@ use App\Support\KodeVerifikasi;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -72,6 +73,16 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Permohonan sertifikasi milik akun asesi ini (lewat data diri).
+     *
+     * @return HasManyThrough<PermohonanSertifikasi, DataDiri, $this>
+     */
+    public function permohonan(): HasManyThrough
+    {
+        return $this->hasManyThrough(PermohonanSertifikasi::class, DataDiri::class, 'id_user', 'id_data_diri', 'id_user', 'id_data_diri');
+    }
+
+    /**
      * Pemilik akun sudah membuktikan email-nya (kode verifikasi, link aktivasi asesor, atau reset password).
      */
     public function isVerified(): bool
@@ -80,11 +91,20 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Akun asesi yang dinonaktifkan pemiliknya (soft delete). Bisa diaktifkan kembali lewat OTP.
+     * Akun asesi yang dinonaktifkan (soft delete), oleh pemiliknya atau admin LSP.
+     * Yang dinonaktifkan sendiri bisa diaktifkan kembali lewat OTP; lihat dikunciAdmin().
      */
     public function isNonaktif(): bool
     {
         return $this->nonaktif_pada !== null;
+    }
+
+    /**
+     * Akun yang dinonaktifkan admin LSP; hanya admin yang bisa mengaktifkannya kembali.
+     */
+    public function dikunciAdmin(): bool
+    {
+        return $this->isNonaktif() && $this->dinonaktifkan_oleh !== null;
     }
 
     /**

@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type PermohonanDetail, type SharedData } from '@/types';
+import { type Apl02Ringkas, type BreadcrumbItem, type PermohonanDetail, type SharedData } from '@/types';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, CircleCheck, CircleX, ClipboardCheck, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, CircleCheck, CircleX, ClipboardCheck, ClipboardList, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 type VerifikasiForm = {
@@ -55,7 +55,7 @@ function CekToggle({ value, onChange, disabled }: { value: boolean | undefined; 
     );
 }
 
-export default function VerifikasiShow({ permohonan }: { permohonan: PermohonanDetail }) {
+export default function VerifikasiShow({ permohonan, apl02 }: { permohonan: PermohonanDetail; apl02: Apl02Ringkas | null }) {
     const { flash } = usePage<SharedData>().props;
     const sudahDiputuskan = permohonan.status !== 'diajukan';
 
@@ -101,13 +101,37 @@ export default function VerifikasiShow({ permohonan }: { permohonan: PermohonanD
                         </div>
                     </div>
 
-                    <Button variant="outline" asChild className="shrink-0">
-                        <Link href={route('pendaftaran.verifikasi.index')}>
-                            <ArrowLeft />
-                            Kembali
-                        </Link>
-                    </Button>
+                    <div className="flex shrink-0 gap-2">
+                        {apl02?.status === 'terkirim' && (
+                            <Button asChild>
+                                <Link href={route('pendaftaran.verifikasi.apl-02', permohonan.ulid)}>
+                                    <ClipboardList />
+                                    Lihat APL-02
+                                </Link>
+                            </Button>
+                        )}
+
+                        <Button variant="outline" asChild>
+                            <Link href={route('pendaftaran.verifikasi.index')}>
+                                <ArrowLeft />
+                                Kembali
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
+
+                {apl02 && (
+                    <p className="text-muted-foreground -mt-2 text-sm">
+                        Asesmen mandiri (APL-02):{' '}
+                        <span className="text-foreground font-medium">
+                            {apl02.status === 'terkirim'
+                                ? `dikirim ${apl02.diajukan_pada}${apl02.kartu ? ` · E-ID Card ${apl02.kartu}` : ''}`
+                                : apl02.status === 'draf'
+                                  ? 'masih draf, belum dikirim peserta'
+                                  : 'belum diisi peserta'}
+                        </span>
+                    </p>
+                )}
 
                 {flash.success && (
                     <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">

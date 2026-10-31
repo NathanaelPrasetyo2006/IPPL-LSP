@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Master\AsesiController;
 use App\Http\Controllers\Master\AsesorController;
+use App\Http\Controllers\Master\ElemenKompetensiController;
 use App\Http\Controllers\Master\ImportSkemaSertifikasiController;
 use App\Http\Controllers\Master\SkemaSertifikasiController;
 use App\Http\Controllers\Master\TukController;
@@ -29,6 +31,10 @@ Route::middleware('auth')
             Route::put('skema-sertifikasi/{skema}/unit-kompetensi/susun', [UnitKompetensiController::class, 'susun'])
                 ->name('skema-sertifikasi.unit-kompetensi.susun');
 
+            // Elemen & pertanyaan asesmen mandiri (FR-APL-02) satu unit, disimpan sekaligus.
+            Route::get('unit-kompetensi/{unit}/elemen', [ElemenKompetensiController::class, 'edit'])->name('unit-kompetensi.elemen.edit');
+            Route::put('unit-kompetensi/{unit}/elemen', [ElemenKompetensiController::class, 'update'])->name('unit-kompetensi.elemen.update');
+
             Route::resource('skema-sertifikasi.unit-kompetensi', UnitKompetensiController::class)
                 ->parameters(['skema-sertifikasi' => 'skema', 'unit-kompetensi' => 'unit'])
                 ->only(['store', 'update'])
@@ -41,5 +47,10 @@ Route::middleware('auth')
                 ->name('asesor.resend-verification');
 
             Route::resource('asesor', AsesorController::class)->except('show');
+
+            // Akun asesi mendaftar sendiri; admin hanya bisa menonaktifkan dan mengaktifkannya kembali.
+            Route::get('asesi', [AsesiController::class, 'index'])->name('asesi.index');
+            Route::post('asesi/{asesi}/nonaktifkan', [AsesiController::class, 'nonaktifkan'])->name('asesi.nonaktifkan');
+            Route::post('asesi/{asesi}/aktifkan', [AsesiController::class, 'aktifkan'])->name('asesi.aktifkan');
         });
     });

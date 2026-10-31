@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type PermohonanDetail, type SharedData, type Tuk } from '@/types';
+import { type Apl02Ringkas, type BreadcrumbItem, type PermohonanDetail, type SharedData, type Tuk } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Ban, CircleCheck, CircleX, Clock, LoaderCircle, MapPinOff, PencilLine, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Ban, CircleCheck, CircleX, ClipboardList, Clock, IdCard, LoaderCircle, MapPinOff, PencilLine, RotateCcw } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 interface ShowProps {
@@ -20,6 +20,8 @@ interface ShowProps {
     bisaBatal: boolean;
     /** Lokasi yang bisa dipilih bila lokasi sebelumnya dihapus admin. */
     lokasiTersedia: Tuk[];
+    /** Keadaan asesmen mandiri (APL-02); null bila permohonan belum diterima. */
+    apl02: Apl02Ringkas | null;
 }
 
 const HASIL = {
@@ -33,7 +35,7 @@ const HASIL = {
     diterima: {
         icon: CircleCheck,
         judul: 'Permohonan diterima',
-        pesan: 'Selamat! Anda diterima sebagai peserta sertifikasi. Informasi jadwal asesmen akan disampaikan selanjutnya.',
+        pesan: 'Selamat! Anda diterima sebagai peserta sertifikasi. Lanjutkan dengan mengisi asesmen mandiri (FR-APL-02); setelah dikirim, E-ID Card peserta terbit otomatis.',
         className: 'border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200',
         iconClass: 'bg-emerald-600',
     },
@@ -53,7 +55,7 @@ const HASIL = {
     },
 };
 
-export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lokasiTersedia }: ShowProps) {
+export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lokasiTersedia, apl02 }: ShowProps) {
     const { flash } = usePage<SharedData>().props;
     const hasil = HASIL[permohonan.status];
 
@@ -176,6 +178,34 @@ export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lo
                                 {permohonan.status === 'dibatalkan' ? 'Ajukan ulang' : 'Perbaiki & ajukan ulang'}
                             </Link>
                         </Button>
+                    )}
+
+                    {apl02 && (
+                        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+                            <Button
+                                asChild
+                                variant={apl02.status === 'terkirim' ? 'outline' : 'default'}
+                                className={cn(apl02.status === 'terkirim' && 'bg-white/70 dark:bg-transparent')}
+                            >
+                                <Link href={route('sertifikasi.apl-02', permohonan.ulid)}>
+                                    <ClipboardList />
+                                    {apl02.status === 'terkirim'
+                                        ? 'Lihat APL-02'
+                                        : apl02.status === 'draf'
+                                          ? 'Lanjutkan APL-02'
+                                          : 'Isi asesmen mandiri'}
+                                </Link>
+                            </Button>
+
+                            {apl02.kartu && (
+                                <Button asChild>
+                                    <Link href={route('sertifikasi.kartu', permohonan.ulid)}>
+                                        <IdCard />
+                                        E-ID Card
+                                    </Link>
+                                </Button>
+                            )}
+                        </div>
                     )}
 
                     {bisaBatal && (

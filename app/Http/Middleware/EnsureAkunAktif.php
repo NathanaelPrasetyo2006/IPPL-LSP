@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,12 +19,15 @@ class EnsureAkunAktif
     {
         if ($request->user()?->isNonaktif()) {
             $role = $request->user()->role;
+            $pesan = $request->user()->dikunciAdmin()
+                ? AuthenticatedSessionController::PESAN_DIKUNCI_ADMIN
+                : 'Akun Anda nonaktif. Masuk kembali untuk mengaktifkannya.';
 
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return to_route('login.role', $role)->with('status', 'Akun Anda nonaktif. Masuk kembali untuk mengaktifkannya.');
+            return to_route('login.role', $role)->with('status', $pesan);
         }
 
         return $next($request);

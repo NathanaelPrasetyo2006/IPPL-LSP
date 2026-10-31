@@ -16,6 +16,7 @@ use App\Models\SkemaSertifikasi;
 use App\Models\Tuk;
 use App\Models\User;
 use App\Notifications\PermohonanApl01Masuk;
+use App\Support\AsesmenMandiriPresenter;
 use App\Support\PenyimpananDokumen;
 use App\Support\PermohonanPresenter;
 use Illuminate\Http\RedirectResponse;
@@ -197,6 +198,7 @@ class PendaftaranSertifikasiController extends Controller
             // Permohonan yang ditolak atau dibatalkan bisa diajukan lagi selama periode masih dibuka.
             'bisaPerbaiki' => $this->alasanTidakBisaPerbaiki($permohonan) === null,
             'bisaBatal' => $permohonan->status === StatusPermohonan::Diajukan,
+            'apl02' => AsesmenMandiriPresenter::ringkas($permohonan),
         ]);
     }
 

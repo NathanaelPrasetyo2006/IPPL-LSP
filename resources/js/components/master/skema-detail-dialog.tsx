@@ -6,8 +6,8 @@ import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSe
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { router, usePage } from '@inertiajs/react';
-import { CircleCheck, GripVertical, LayoutList, ListPlus, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { CircleCheck, GripVertical, LayoutList, ListChecks, ListPlus, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface SkemaDetailDialogProps {
@@ -63,10 +63,35 @@ function UnitRow({ unit, nomor, canManage, terkunci, onEdit, onDelete }: UnitRow
             <div className="min-w-0 flex-1">
                 <p className="text-sm leading-snug font-medium">{unit.judul}</p>
                 <p className="text-muted-foreground mt-0.5 font-mono text-xs">{unit.kode}</p>
+                {canManage && (
+                    <p className={cn('mt-0.5 text-xs', unit.elemen_count ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-500')}>
+                        {unit.elemen_count ? `${unit.elemen_count} elemen APL-02` : 'Belum ada elemen APL-02'}
+                    </p>
+                )}
             </div>
 
             {canManage && (
                 <div className="flex shrink-0 gap-1">
+                    {terkunci ? (
+                        <Button variant="ghost" size="icon" className="size-8 text-violet-600" title={BELUM_DISIMPAN} disabled>
+                            <ListChecks />
+                            <span className="sr-only">Elemen & pertanyaan {unit.kode}</span>
+                        </Button>
+                    ) : (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-violet-600 hover:bg-violet-50 hover:text-violet-700 dark:text-violet-400 dark:hover:bg-violet-950/50"
+                            title="Elemen & pertanyaan asesmen mandiri (APL-02)"
+                            asChild
+                        >
+                            <Link href={route('master.unit-kompetensi.elemen.edit', unit.ulid)}>
+                                <ListChecks />
+                                <span className="sr-only">Elemen & pertanyaan {unit.kode}</span>
+                            </Link>
+                        </Button>
+                    )}
+
                     <Button
                         variant="ghost"
                         size="icon"

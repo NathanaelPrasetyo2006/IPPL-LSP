@@ -52,7 +52,9 @@ class PasswordResetLinkController extends Controller
 
         if ($user->isNonaktif()) {
             throw ValidationException::withMessages([
-                'email' => 'Akun ini nonaktif. Aktifkan kembali lewat halaman masuk atau registrasi dengan email yang sama.',
+                'email' => $user->dikunciAdmin()
+                    ? AuthenticatedSessionController::PESAN_DIKUNCI_ADMIN
+                    : 'Akun ini nonaktif. Aktifkan kembali lewat halaman masuk atau registrasi dengan email yang sama.',
             ]);
         }
 

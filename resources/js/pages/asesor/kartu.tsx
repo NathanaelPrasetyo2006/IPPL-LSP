@@ -2,6 +2,7 @@ import KartuAsesorCanvas, { type KartuAsesorCanvasHandle } from '@/components/as
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { cetakKartu, namaFileKartu, unduhKartu } from '@/lib/kartu-canvas';
 import { type BreadcrumbItem, type KartuAsesor } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { Download, IdCard, Pencil, Printer, TriangleAlert } from 'lucide-react';
@@ -43,13 +44,6 @@ interface KartuProps {
     biodata_wajib_kosong: string[];
 }
 
-function namaFile(noReg: string): string {
-    return `kartu-asesor-${noReg
-        .replace(/[^A-Za-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .toLowerCase()}.png`;
-}
-
 export default function Kartu({ asesor, lembaga, diterbitkan, biodata_wajib_kosong }: KartuProps) {
     const kartuRef = useRef<KartuAsesorCanvasHandle>(null);
     const [downloading, setDownloading] = useState(false);
@@ -58,54 +52,13 @@ export default function Kartu({ asesor, lembaga, diterbitkan, biodata_wajib_koso
         setDownloading(true);
 
         try {
-            const blob = await kartuRef.current?.toBlob();
-
-            if (!blob) {
-                return;
-            }
-
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = namaFile(asesor.no_reg);
-            link.click();
-            URL.revokeObjectURL(url);
+            await unduhKartu(kartuRef.current, namaFileKartu('kartu-asesor', asesor.no_reg));
         } finally {
             setDownloading(false);
         }
     };
 
-    // Cetak di jendela terpisah dengan ukuran kertas pas kartu, sekaligus jalur "Simpan sebagai PDF".
-    const print = () => {
-        const dataUrl = kartuRef.current?.toDataUrl();
-        const win = dataUrl ? window.open('', '_blank', 'width=720,height=520') : null;
-
-        if (!dataUrl || !win) {
-            return;
-        }
-
-        win.document.write(`<!doctype html>
-<html><head><title>Kartu Tanda Asesor</title>
-<style>
-@page { size: 85.6mm 54mm; margin: 0; }
-html, body { margin: 0; padding: 0; }
-img { display: block; width: 85.6mm; height: 54mm; }
-</style></head>
-<body><img src="${dataUrl}" alt="Kartu Tanda Asesor"></body></html>`);
-        win.document.close();
-
-        const img = win.document.querySelector('img');
-        const doPrint = () => {
-            win.focus();
-            win.print();
-        };
-
-        if (img?.complete) {
-            doPrint();
-        } else {
-            img?.addEventListener('load', doPrint);
-        }
-    };
+    const print = () => cetakKartu(kartuRef.current, 'Kartu Tanda Asesor');
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

@@ -76,6 +76,10 @@ class RegisteredUserController extends Controller
         // Akun nonaktif selalu milik asesi, karena admin & asesor tidak bisa menonaktifkan akunnya.
         $nonaktif = User::query()->where('email', $validated['email'])->whereNotNull('nonaktif_pada')->first();
 
+        if ($nonaktif?->dikunciAdmin()) {
+            throw ValidationException::withMessages(['email' => AuthenticatedSessionController::PESAN_DIKUNCI_ADMIN]);
+        }
+
         if ($nonaktif) {
             $request->session()->put(AktivasiAkunController::SESSION, [
                 'id_user' => $nonaktif->id_user,

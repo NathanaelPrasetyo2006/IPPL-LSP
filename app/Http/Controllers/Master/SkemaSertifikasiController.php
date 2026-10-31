@@ -25,6 +25,7 @@ class SkemaSertifikasiController extends Controller
             // Unit ikut dimuat untuk popup detail; cukup untuk 10 skema per halaman.
             ->with(['unitKompetensi' => fn ($query) => $query
                 ->select(['id_unit_kompetensi', 'ulid', 'id_skema', 'kode', 'judul', 'urutan'])
+                ->withCount('elemen')
                 ->orderBy('urutan')
                 ->orderBy('kode')])
             ->when($search !== '', function ($query) use ($search) {

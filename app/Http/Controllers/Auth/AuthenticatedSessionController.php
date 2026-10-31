@@ -9,12 +9,18 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
 
 class AuthenticatedSessionController extends Controller
 {
+    /**
+     * Pesan untuk akun asesi yang dinonaktifkan admin LSP, di semua pintu masuk (login, registrasi, lupa password).
+     */
+    public const PESAN_DIKUNCI_ADMIN = 'Akun Anda dinonaktifkan oleh admin LSP. Hubungi admin LSP untuk mengaktifkannya kembali.';
+
     /**
      * Portal pemilihan peran sebelum masuk.
      */
@@ -40,6 +46,11 @@ class AuthenticatedSessionController extends Controller
     public function store(LoginRequest $request, UserRole $role): RedirectResponse
     {
         if ($nonaktif = $request->akunNonaktif($role)) {
+            // Akun yang dinonaktifkan admin tidak bisa diaktifkan sendiri lewat OTP.
+            if ($nonaktif->dikunciAdmin()) {
+                throw ValidationException::withMessages(['email' => self::PESAN_DIKUNCI_ADMIN]);
+            }
+
             $request->session()->put(AktivasiAkunController::SESSION, [
                 'id_user' => $nonaktif->id_user,
                 'asal' => 'login',

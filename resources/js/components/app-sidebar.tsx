@@ -32,6 +32,11 @@ const mainNavItems: NavItem[] = [
                 url: '/master/asesor',
                 roles: ['admin'],
             },
+            {
+                title: 'Akun Asesi',
+                url: '/master/asesi',
+                roles: ['admin'],
+            },
         ],
     },
     {

@@ -46,11 +46,12 @@ class HasilVerifikasiApl01 extends Notification
             $mail->line("**Catatan verifikator:** {$p->catatan_verifikasi}");
         }
 
+        // Peserta yang lolos langsung diarahkan ke langkah berikutnya: asesmen mandiri (FR-APL-02).
         return $mail
             ->line($diterima
-                ? 'Informasi jadwal asesmen akan disampaikan selanjutnya oleh admin LSP.'
+                ? '**Langkah berikutnya:** isi Asesmen Mandiri (FR-APL-02) secara daring. Setelah dikirim, E-ID Card peserta Anda terbit otomatis dan bisa diunduh atau dicetak.'
                 : 'Silakan perbaiki berkas sesuai catatan di atas, lalu ajukan permohonan baru selama periode pendaftaran masih dibuka.')
-            ->action('Lihat Permohonan', route('sertifikasi.show', $p))
+            ->action($diterima ? 'Isi Asesmen Mandiri' : 'Lihat Permohonan', $diterima ? route('sertifikasi.apl-02', $p) : route('sertifikasi.show', $p))
             ->salutation('Salam, Admin LSP');
     }
 
@@ -65,9 +66,9 @@ class HasilVerifikasiApl01 extends Notification
         return [
             'judul' => $diterima ? 'Permohonan diterima' : 'Permohonan ditolak',
             'pesan' => $diterima
-                ? "Permohonan {$p->nomor} untuk skema {$p->skema->judul} diterima."
+                ? "Permohonan {$p->nomor} untuk skema {$p->skema->judul} diterima. Lanjutkan dengan mengisi asesmen mandiri (APL-02)."
                 : "Permohonan {$p->nomor} untuk skema {$p->skema->judul} ditolak. Lihat catatan verifikator.",
-            'url' => route('sertifikasi.show', $p, absolute: false),
+            'url' => $diterima ? route('sertifikasi.apl-02', $p, absolute: false) : route('sertifikasi.show', $p, absolute: false),
             'tipe' => $diterima ? 'sukses' : 'gagal',
         ];
     }

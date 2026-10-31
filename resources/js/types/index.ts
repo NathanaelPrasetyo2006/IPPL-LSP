@@ -75,6 +75,8 @@ export interface UnitKompetensi {
     kode: string;
     judul: string;
     urutan: number;
+    /** Jumlah elemen asesmen mandiri (FR-APL-02) yang sudah disiapkan admin. */
+    elemen_count?: number;
 }
 
 export type UserRole = 'admin' | 'asesor' | 'asesi';
@@ -279,4 +281,102 @@ export interface OtpStatus {
     kedaluwarsa_dalam: number;
     kirim_ulang_dalam: number;
     sisa_kirim_ulang: number;
+}
+
+/** Status akun asesi: aktif, dinonaktifkan sendiri oleh asesi, atau dikunci (dinonaktifkan) admin. */
+export type StatusAkunAsesi = 'aktif' | 'nonaktif' | 'dikunci';
+
+export interface AkunAsesi {
+    id_user: number;
+    ulid: string;
+    nama: string;
+    kode_asesi: string | null;
+    email: string;
+    no_telp: string | null;
+    jumlah_permohonan: number;
+    terdaftar: string | null;
+    status: StatusAkunAsesi;
+    nonaktif_sejak: string | null;
+    alasan_nonaktif: string | null;
+}
+
+/** Satu elemen kompetensi di editor admin; id kosong berarti elemen baru. Type alias supaya bisa dipakai useForm. */
+export type ElemenForm = {
+    id_elemen: number | null;
+    nama: string;
+    pertanyaan: string[];
+    /** Sudah dijawab pada APL-02 yang terkirim, jadi tidak bisa dihapus. */
+    terpakai?: boolean;
+};
+
+/** Keadaan FR-APL-02 sebuah permohonan: belum dibuka, draf, atau sudah dikirim. */
+export type StatusApl02 = 'baru' | 'draf' | 'terkirim';
+
+export interface Apl02Ringkas {
+    status: StatusApl02;
+    diajukan_pada: string | null;
+    /** Nomor E-ID Card bila sudah terbit. */
+    kartu: string | null;
+}
+
+export interface Apl02Elemen {
+    id_elemen: number;
+    nomor: number;
+    nama: string;
+    pertanyaan: { nomor: string; teks_pertanyaan: string }[];
+}
+
+export interface Apl02Unit {
+    id_unit_kompetensi: number;
+    kode: string;
+    judul: string;
+    elemen: Apl02Elemen[];
+}
+
+export type PenilaianApl02 = 'K' | 'BK';
+
+export interface Apl02Jawaban {
+    penilaian: PenilaianApl02 | null;
+    bukti: string | null;
+    /** Kolom V, A, T, M diisi asesor. */
+    v?: boolean;
+    a?: boolean;
+    t?: boolean;
+    m?: boolean;
+}
+
+export interface Apl02Formulir {
+    permohonan: { ulid: string; nomor: string };
+    kepala: {
+        skema: { judul: string; nomor: string };
+        tuk: string | null;
+        asesor: string | null;
+        no_reg_asesor: string | null;
+        peserta: string;
+        kode_asesi: string;
+        tanggal: string | null;
+    };
+    unit: Apl02Unit[];
+    jawaban: Record<string, Apl02Jawaban>;
+    status: StatusApl02;
+    diajukan_pada: string | null;
+    rekomendasi: { catatan: string | null; portofolio: boolean; uji_kompetensi: boolean } | null;
+    kartu: string | null;
+    unit_belum_siap: string[];
+}
+
+/** Data yang dicetak pada E-ID Card peserta. */
+export interface KartuPeserta {
+    nomor: string;
+    nama: string;
+    kode_asesi: string;
+    skema: string;
+    nomor_skema: string;
+    tuk: string | null;
+    periode: string | null;
+    nomor_permohonan: string;
+    foto_url: string | null;
+    diterbitkan: string;
+    url_verifikasi: string;
+    berlaku: boolean;
 }

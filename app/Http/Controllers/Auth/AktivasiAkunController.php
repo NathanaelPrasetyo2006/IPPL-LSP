@@ -88,6 +88,7 @@ class AktivasiAkunController extends Controller
     {
         $id = $request->session()->get(self::SESSION.'.id_user');
 
-        return $id ? User::query()->whereKey($id)->whereNotNull('nonaktif_pada')->first() : null;
+        // Akun yang dinonaktifkan admin hanya bisa diaktifkan kembali oleh admin.
+        return $id ? User::query()->whereKey($id)->whereNotNull('nonaktif_pada')->whereNull('dinonaktifkan_oleh')->first() : null;
     }
 }

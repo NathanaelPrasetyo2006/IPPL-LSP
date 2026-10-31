@@ -9,6 +9,7 @@ use App\Http\Requests\Pendaftaran\VerifikasiPermohonanRequest;
 use App\Models\PeriodePendaftaran;
 use App\Models\PermohonanSertifikasi;
 use App\Notifications\HasilVerifikasiApl01;
+use App\Support\AsesmenMandiriPresenter;
 use App\Support\PermohonanPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,7 @@ class VerifikasiPermohonanController extends Controller
         return Inertia::render('pendaftaran/verifikasi/show', [
             'permohonan' => PermohonanPresenter::detail($permohonan),
             'jenisDokumen' => JenisDokumen::definisi(),
+            'apl02' => AsesmenMandiriPresenter::ringkas($permohonan),
         ]);
     }
 

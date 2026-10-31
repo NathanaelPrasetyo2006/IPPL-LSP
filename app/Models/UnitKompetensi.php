@@ -7,6 +7,7 @@ use Database\Factories\UnitKompetensiFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class UnitKompetensi extends Model
@@ -40,5 +41,15 @@ class UnitKompetensi extends Model
     public function skema(): BelongsTo
     {
         return $this->belongsTo(SkemaSertifikasi::class, 'id_skema', 'id_skema');
+    }
+
+    /**
+     * Elemen kompetensi beserta pertanyaan asesmen mandiri (FR-APL-02) unit ini.
+     *
+     * @return HasMany<Elemen, $this>
+     */
+    public function elemen(): HasMany
+    {
+        return $this->hasMany(Elemen::class, 'id_unit_kompetensi', 'id_unit_kompetensi')->orderBy('urutan');
     }
 }

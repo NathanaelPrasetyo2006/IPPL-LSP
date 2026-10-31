@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Formulir FR-APL-01 (Permohonan Sertifikasi Kompetensi).
@@ -161,6 +162,34 @@ class PermohonanSertifikasi extends Model
     public function folderDokumen(): string
     {
         return $this->dataDiri->folderDokumen()."/apl-01/{$this->nomor}";
+    }
+
+    /**
+     * Formulir FR-APL-02 (asesmen mandiri), diisi setelah permohonan ini diterima.
+     *
+     * @return HasOne<AsesmenMandiri, $this>
+     */
+    public function asesmenMandiri(): HasOne
+    {
+        return $this->hasOne(AsesmenMandiri::class, 'id_permohonan', 'id_permohonan');
+    }
+
+    /**
+     * E-ID Card peserta, terbit saat FR-APL-02 dikirim.
+     *
+     * @return HasOne<KartuPeserta, $this>
+     */
+    public function kartuPeserta(): HasOne
+    {
+        return $this->hasOne(KartuPeserta::class, 'id_permohonan', 'id_permohonan');
+    }
+
+    /**
+     * Peserta yang lolos APL-01 boleh membuka formulir asesmen mandiri.
+     */
+    public function bisaIsiApl02(): bool
+    {
+        return $this->status === StatusPermohonan::Diterima;
     }
 
     public function sudahDiputuskan(): bool
