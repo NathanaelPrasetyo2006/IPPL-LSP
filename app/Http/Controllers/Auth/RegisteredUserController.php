@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\DataDiri;
 use App\Models\User;
+use Closure;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,8 +44,21 @@ class RegisteredUserController extends Controller
         $validated = $request->validate([
             'nama_lengkap' => ['required', 'string', 'max:255'],
             'no_telp' => ['required', 'string', 'regex:/^\+?[0-9]{9,15}$/'],
-            // Email milik akun nonaktif boleh dipakai: diarahkan ke aktivasi ulang di bawah.
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->whereNull('nonaktif_pada')],
+            'email' => [
+                'required',
+                'string',
+                'lowercase',
+                'email',
+                'max:255',
+                // Asesor tidak boleh menjadi asesi; pesan khusus supaya tidak diarahkan ke lupa password.
+                function (string $attribute, mixed $value, Closure $fail) {
+                    if (User::query()->where('email', $value)->where('role', UserRole::Asesor)->exists()) {
+                        $fail('Email ini terdaftar sebagai akun asesor. Asesor tidak dapat mendaftar sebagai asesi.');
+                    }
+                },
+                // Email milik akun nonaktif boleh dipakai: diarahkan ke aktivasi ulang di bawah.
+                Rule::unique(User::class)->whereNull('nonaktif_pada'),
+            ],
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'persetujuan' => ['accepted'],
         ], [

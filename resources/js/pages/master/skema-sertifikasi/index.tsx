@@ -1,4 +1,5 @@
 import ConfirmDeleteDialog from '@/components/master/confirm-delete-dialog';
+import ImportSkemaDialog from '@/components/master/import-skema-dialog';
 import SkemaDetailDialog from '@/components/master/skema-detail-dialog';
 import StatCard from '@/components/master/stat-card';
 import TablePagination from '@/components/master/table-pagination';
@@ -11,7 +12,7 @@ import { useRole } from '@/hooks/use-role';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginated, type SharedData, type SkemaSertifikasi, type UnitKompetensi } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { BadgeCheck, Eye, FileStack, LayoutList, ListPlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { BadgeCheck, Eye, FileStack, FileUp, LayoutList, ListPlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -55,6 +56,7 @@ export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexPr
     const [unitDialog, setUnitDialog] = useState<{ skemaId: number; unit: UnitKompetensi | null } | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<SkemaSertifikasi | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
 
     const findSkema = (id: number | undefined) => skema.data.find((item) => item.id_skema === id) ?? null;
     const detailSkema = findSkema(detailId ?? undefined);
@@ -109,12 +111,19 @@ export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexPr
                     </div>
 
                     {isAdmin && (
-                        <Button asChild className="shrink-0">
-                            <Link href={route('master.skema-sertifikasi.create')}>
-                                <Plus />
-                                Tambah Skema
-                            </Link>
-                        </Button>
+                        <div className="flex shrink-0 gap-2">
+                            <Button variant="outline" onClick={() => setImportOpen(true)}>
+                                <FileUp />
+                                Import Data
+                            </Button>
+
+                            <Button asChild>
+                                <Link href={route('master.skema-sertifikasi.create')}>
+                                    <Plus />
+                                    Tambah Skema
+                                </Link>
+                            </Button>
+                        </div>
                     )}
                 </div>
 
@@ -270,6 +279,8 @@ export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexPr
 
             {isAdmin && (
                 <>
+                    <ImportSkemaDialog open={importOpen} onOpenChange={setImportOpen} />
+
                     <UnitKompetensiDialog
                         open={unitDialog !== null}
                         onOpenChange={(open) => !open && setUnitDialog(null)}

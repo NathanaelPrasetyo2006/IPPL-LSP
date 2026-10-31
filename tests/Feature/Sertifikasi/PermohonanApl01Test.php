@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\StatusPermohonan;
+use App\Models\Asesor;
 use App\Models\DataDiri;
 use App\Models\Negara;
 use App\Models\PeriodePendaftaran;
@@ -503,6 +504,17 @@ test('the same NIK cannot be used by two accounts', function () {
         ->assertSessionHasErrors(['nik' => 'NIK 3578010101900001 sudah terdaftar pada akun lain. Hubungi admin LSP bila ini NIK Anda.']);
 
     expect(PermohonanSertifikasi::count())->toBe(0);
+});
+
+test('an asesor can not become an asesi, even with another account', function () {
+    Asesor::factory()->create(['nik' => '3578010101900001']);
+
+    $this->actingAs($this->user)
+        ->post(urlDaftar($this->periode, $this->skema), dataApl01(['nik' => '3578010101900001']))
+        ->assertSessionHasErrors(['nik' => 'NIK ini terdaftar sebagai asesor. Asesor tidak dapat mendaftar sebagai asesi.']);
+
+    expect(PermohonanSertifikasi::count())->toBe(0)
+        ->and($this->dataDiri->fresh()->nik)->toBeNull();
 });
 
 test('office region is required only when an office address is filled and is shown in the detail', function () {

@@ -4,11 +4,13 @@ namespace App\Http\Requests\Sertifikasi;
 
 use App\Enums\JenisDokumen;
 use App\Enums\TujuanAsesmen;
+use App\Models\Asesor;
 use App\Models\DataDiri;
 use App\Models\Negara;
 use App\Models\PeriodePendaftaran;
 use App\Models\PermohonanSertifikasi;
 use App\Models\SkemaSertifikasi;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -79,7 +81,17 @@ class PermohonanApl01Request extends FormRequest
         $rules = [
             // Bagian 1a: data pribadi.
             'nama_lengkap' => ['required', 'string', 'max:255'],
-            'nik' => ['required', 'digits:16', Rule::unique('data_diri', 'nik')->ignore($dataDiri?->id_data_diri, 'id_data_diri')],
+            'nik' => [
+                'required',
+                'digits:16',
+                // Asesor tidak boleh menjadi asesi, termasuk lewat akun lain dengan email berbeda.
+                function (string $attribute, mixed $value, Closure $fail) {
+                    if (Asesor::query()->where('nik', $value)->exists()) {
+                        $fail('NIK ini terdaftar sebagai asesor. Asesor tidak dapat mendaftar sebagai asesi.');
+                    }
+                },
+                Rule::unique('data_diri', 'nik')->ignore($dataDiri?->id_data_diri, 'id_data_diri'),
+            ],
             'tempat_lahir' => ['required', 'string', 'max:100'],
             'tgl_lahir' => ['required', 'date', 'before:-15 years'],
             'jenis_kelamin' => ['required', Rule::in(array_keys(DataDiri::JENIS_KELAMIN))],

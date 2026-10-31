@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Master\AsesorController;
+use App\Http\Controllers\Master\ImportSkemaSertifikasiController;
 use App\Http\Controllers\Master\SkemaSertifikasiController;
 use App\Http\Controllers\Master\TukController;
 use App\Http\Controllers\Master\UnitKompetensiController;
@@ -18,6 +19,8 @@ Route::middleware('auth')
 
         // Perubahan data master hanya oleh admin LSP.
         Route::middleware('role:admin')->group(function () {
+            Route::post('skema-sertifikasi/import', ImportSkemaSertifikasiController::class)->name('skema-sertifikasi.import');
+
             Route::resource('skema-sertifikasi', SkemaSertifikasiController::class)
                 ->parameters(['skema-sertifikasi' => 'skema'])
                 ->except(['index', 'show']);

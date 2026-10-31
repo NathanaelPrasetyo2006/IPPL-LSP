@@ -53,6 +53,15 @@ test('registration requires name, phone, and consent', function () {
     $this->assertGuest();
 });
 
+test('the email of an asesor account can not be registered as asesi', function () {
+    User::factory()->asesor()->create(['email' => 'asesor@example.com']);
+
+    $this->post('/register', dataRegistrasi(['email' => 'asesor@example.com']))
+        ->assertSessionHasErrors(['email' => 'Email ini terdaftar sebagai akun asesor. Asesor tidak dapat mendaftar sebagai asesi.']);
+
+    expect(User::where('email', 'asesor@example.com')->count())->toBe(1);
+});
+
 test('registration ignores a role sent by the client', function () {
     $this->post('/register', dataRegistrasi(['role' => 'admin']));
 
