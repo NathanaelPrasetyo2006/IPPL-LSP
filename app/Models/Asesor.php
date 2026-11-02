@@ -7,6 +7,7 @@ use Database\Factories\AsesorFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Asesor extends Model
 {
@@ -100,6 +101,16 @@ class Asesor extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_user', 'id_user');
+    }
+
+    /**
+     * Penawaran penugasan jadwal uji yang pernah dikirim ke asesor ini.
+     *
+     * @return HasMany<PenugasanAsesor, $this>
+     */
+    public function penugasan(): HasMany
+    {
+        return $this->hasMany(PenugasanAsesor::class, 'id_asesor', 'id_asesor');
     }
 
     /**

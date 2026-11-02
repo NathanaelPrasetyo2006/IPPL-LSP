@@ -3,7 +3,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem, type SharedData, type UserRole } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { ClipboardCheck, Database, FileSignature, IdCard, LayoutGrid } from 'lucide-react';
+import { CalendarClock, ClipboardCheck, Database, FileSignature, IdCard, LayoutGrid, Send } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -54,6 +54,18 @@ const mainNavItems: NavItem[] = [
                 url: '/pendaftaran/verifikasi',
             },
         ],
+    },
+    {
+        title: 'Jadwal Uji Kompetensi',
+        url: '/penjadwalan/jadwal',
+        icon: CalendarClock,
+        roles: ['admin'],
+    },
+    {
+        title: 'Penugasan',
+        url: '/asesor/penugasan',
+        icon: Send,
+        roles: ['asesor'],
     },
     {
         title: 'Pendaftaran Sertifikasi',

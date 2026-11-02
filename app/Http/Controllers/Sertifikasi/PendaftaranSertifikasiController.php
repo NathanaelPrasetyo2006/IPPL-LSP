@@ -17,6 +17,7 @@ use App\Models\Tuk;
 use App\Models\User;
 use App\Notifications\PermohonanApl01Masuk;
 use App\Support\AsesmenMandiriPresenter;
+use App\Support\JadwalPresenter;
 use App\Support\PenyimpananDokumen;
 use App\Support\PermohonanPresenter;
 use Illuminate\Http\RedirectResponse;
@@ -199,6 +200,8 @@ class PendaftaranSertifikasiController extends Controller
             'bisaPerbaiki' => $this->alasanTidakBisaPerbaiki($permohonan) === null,
             'bisaBatal' => $permohonan->status === StatusPermohonan::Diajukan,
             'apl02' => AsesmenMandiriPresenter::ringkas($permohonan),
+            // Jadwal uji definitif (tanggal, waktu, TUK/ruang, asesor); null selama belum ditetapkan admin.
+            'jadwal' => $permohonan->status === StatusPermohonan::Diterima ? JadwalPresenter::untukPeserta($permohonan) : null,
         ]);
     }
 

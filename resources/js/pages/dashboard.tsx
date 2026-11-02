@@ -8,6 +8,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     BadgeCheck,
+    CalendarClock,
     CalendarRange,
     ClipboardCheck,
     ClipboardList,
@@ -15,6 +16,7 @@ import {
     IdCard,
     type LucideIcon,
     MapPin,
+    Send,
     UserCheck,
     UserPen,
 } from 'lucide-react';
@@ -43,6 +45,13 @@ const SHORTCUTS: Record<UserRole, Shortcut[]> = {
             href: '/pendaftaran/verifikasi',
             icon: ClipboardCheck,
             tone: 'bg-amber-500',
+        },
+        {
+            title: 'Jadwal Uji Kompetensi',
+            description: 'Susun jadwal, tugaskan asesor, dan plot peserta.',
+            href: '/penjadwalan/jadwal',
+            icon: CalendarClock,
+            tone: 'bg-sky-600',
         },
         {
             title: 'Periode Pendaftaran',
@@ -74,6 +83,13 @@ const SHORTCUTS: Record<UserRole, Shortcut[]> = {
         },
     ],
     asesor: [
+        {
+            title: 'Penugasan',
+            description: 'Konfirmasi penawaran tugas dan unduh surat tugas.',
+            href: '/asesor/penugasan',
+            icon: Send,
+            tone: 'bg-sky-600',
+        },
         {
             title: 'Biodata Asesor',
             description: 'Lengkapi data diri dan pas foto Anda.',

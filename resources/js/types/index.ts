@@ -380,3 +380,46 @@ export interface KartuPeserta {
     url_verifikasi: string;
     berlaku: boolean;
 }
+
+/** Jadwal uji kompetensi: masih disusun (draf) atau sudah ditetapkan dan diumumkan (definitif). */
+export type StatusJadwal = 'draf' | 'definitif';
+
+export type StatusPenugasan = 'menunggu' | 'diterima' | 'ditolak' | 'dibatalkan';
+
+/** Bentuk jadwal dari JadwalPresenter::jadwal. */
+export interface JadwalRingkas {
+    id_jadwal: number;
+    ulid: string;
+    periode: { ulid: string; nama: string } | null;
+    skema: { judul: string; nomor: string };
+    tuk: { nama: string; alamat: string };
+    /** Mis. "Senin, 16 November 2026". */
+    tanggal: string;
+    tanggal_singkat: string;
+    /** Mis. "08.00–12.00 WITA". */
+    waktu: string;
+    ruang: string | null;
+    keterangan: string | null;
+    kuota: number;
+    status: StatusJadwal;
+    ditetapkan_pada: string | null;
+    sudah_lewat: boolean;
+}
+
+/** Bentuk penawaran penugasan dari JadwalPresenter::penugasan. */
+export interface PenugasanRingkas {
+    id_penugasan: number;
+    ulid: string;
+    status: StatusPenugasan;
+    alasan_penolakan: string | null;
+    dikirim_pada: string;
+    direspons_pada: string | null;
+    nomor_surat_tugas: string | null;
+    surat_tugas_berlaku: boolean;
+    asesor: { id_asesor: number; nama: string; no_reg: string; kode_asesor: string | null };
+}
+
+/** Jadwal definitif yang ditampilkan ke peserta, lengkap dengan asesornya. */
+export interface JadwalPeserta extends JadwalRingkas {
+    asesor: { nama: string; no_reg: string };
+}

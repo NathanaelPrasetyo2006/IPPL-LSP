@@ -7,9 +7,22 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type Apl02Ringkas, type BreadcrumbItem, type PermohonanDetail, type SharedData, type Tuk } from '@/types';
+import { type Apl02Ringkas, type BreadcrumbItem, type JadwalPeserta, type PermohonanDetail, type SharedData, type Tuk } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Ban, CircleCheck, CircleX, ClipboardList, Clock, IdCard, LoaderCircle, MapPinOff, PencilLine, RotateCcw } from 'lucide-react';
+import {
+    ArrowLeft,
+    Ban,
+    CalendarCheck,
+    CircleCheck,
+    CircleX,
+    ClipboardList,
+    Clock,
+    IdCard,
+    LoaderCircle,
+    MapPinOff,
+    PencilLine,
+    RotateCcw,
+} from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 interface ShowProps {
@@ -22,6 +35,8 @@ interface ShowProps {
     lokasiTersedia: Tuk[];
     /** Keadaan asesmen mandiri (APL-02); null bila permohonan belum diterima. */
     apl02: Apl02Ringkas | null;
+    /** Jadwal uji definitif beserta asesornya; null selama belum ditetapkan admin. */
+    jadwal: JadwalPeserta | null;
 }
 
 const HASIL = {
@@ -55,7 +70,7 @@ const HASIL = {
     },
 };
 
-export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lokasiTersedia, apl02 }: ShowProps) {
+export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lokasiTersedia, apl02, jadwal }: ShowProps) {
     const { flash } = usePage<SharedData>().props;
     const hasil = HASIL[permohonan.status];
 
@@ -215,6 +230,40 @@ export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lo
                         </Button>
                     )}
                 </div>
+
+                {jadwal && (
+                    <section className="flex flex-col gap-4 rounded-xl border border-sky-500/40 bg-sky-50 p-5 text-sky-950 sm:flex-row sm:items-start dark:bg-sky-950/40 dark:text-sky-100">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white">
+                            <CalendarCheck className="size-5" />
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                            <h2 className="font-semibold">Jadwal uji kompetensi</h2>
+                            <p className="mt-1 text-sm opacity-90">
+                                Jadwal Anda sudah ditetapkan. Hadir paling lambat 30 menit sebelum mulai dengan membawa E-ID Card dan kartu identitas
+                                asli.
+                            </p>
+
+                            <dl className="mt-3 grid gap-3 rounded-lg bg-white/60 p-3 text-sm sm:grid-cols-2 dark:bg-black/20">
+                                {(
+                                    [
+                                        ['Hari/tanggal', jadwal.tanggal],
+                                        ['Waktu', jadwal.waktu],
+                                        ['Tempat (TUK)', `${jadwal.tuk.nama} — ${jadwal.tuk.alamat}`],
+                                        ['Ruang', jadwal.ruang ?? '-'],
+                                        ['Asesor', `${jadwal.asesor.nama} (No. Reg. ${jadwal.asesor.no_reg})`],
+                                        ...(jadwal.keterangan ? [['Catatan', jadwal.keterangan]] : []),
+                                    ] as [string, string][]
+                                ).map(([label, nilai]) => (
+                                    <div key={label}>
+                                        <dt className="text-xs font-semibold tracking-wide uppercase opacity-70">{label}</dt>
+                                        <dd className="mt-0.5 font-medium whitespace-pre-line">{nilai}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
+                    </section>
+                )}
 
                 <div className="grid gap-6 xl:grid-cols-2">
                     <DataPemohon pemohon={permohonan.pemohon} />

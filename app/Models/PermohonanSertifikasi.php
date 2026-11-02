@@ -185,6 +185,16 @@ class PermohonanSertifikasi extends Model
     }
 
     /**
+     * Tempat peserta pada jadwal uji kompetensi (hasil plotting) beserta asesornya.
+     *
+     * @return HasOne<PesertaJadwal, $this>
+     */
+    public function pesertaJadwal(): HasOne
+    {
+        return $this->hasOne(PesertaJadwal::class, 'id_permohonan', 'id_permohonan');
+    }
+
+    /**
      * Peserta yang lolos APL-01 boleh membuka formulir asesmen mandiri.
      */
     public function bisaIsiApl02(): bool

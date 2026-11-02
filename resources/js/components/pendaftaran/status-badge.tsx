@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
-import { type StatusPeriode, type StatusPermohonan } from '@/types';
-import { Ban, CalendarClock, CircleCheck, CircleX, Clock, DoorClosed, DoorOpen, type LucideIcon } from 'lucide-react';
+import { type StatusJadwal, type StatusPenugasan, type StatusPeriode, type StatusPermohonan } from '@/types';
+import { Ban, CalendarCheck, CalendarClock, CircleCheck, CircleX, Clock, DoorClosed, DoorOpen, FilePen, type LucideIcon } from 'lucide-react';
 
 interface BadgeMeta {
     label: string;
@@ -29,6 +29,18 @@ export const STATUS_PERIODE: Record<StatusPeriode, BadgeMeta> = {
     ditutup: { label: 'Ditutup', icon: DoorClosed, className: NADA.slate },
 };
 
+export const STATUS_JADWAL: Record<StatusJadwal, BadgeMeta> = {
+    draf: { label: 'Draf', icon: FilePen, className: NADA.slate },
+    definitif: { label: 'Definitif', icon: CalendarCheck, className: NADA.emerald },
+};
+
+export const STATUS_PENUGASAN: Record<StatusPenugasan, BadgeMeta> = {
+    menunggu: { label: 'Menunggu respons', icon: Clock, className: NADA.amber },
+    diterima: { label: 'Diterima', icon: CircleCheck, className: NADA.emerald },
+    ditolak: { label: 'Ditolak', icon: CircleX, className: NADA.red },
+    dibatalkan: { label: 'Dibatalkan', icon: Ban, className: NADA.slate },
+};
+
 function Badge({ meta }: { meta: BadgeMeta }) {
     const Icon = meta.icon;
 
@@ -51,4 +63,12 @@ export function StatusPermohonanBadge({ status }: { status: StatusPermohonan }) 
 
 export function StatusPeriodeBadge({ status }: { status: StatusPeriode }) {
     return <Badge meta={STATUS_PERIODE[status]} />;
+}
+
+export function StatusJadwalBadge({ status }: { status: StatusJadwal }) {
+    return <Badge meta={STATUS_JADWAL[status]} />;
+}
+
+export function StatusPenugasanBadge({ status }: { status: StatusPenugasan }) {
+    return <Badge meta={STATUS_PENUGASAN[status]} />;
 }

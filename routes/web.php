@@ -19,5 +19,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 require __DIR__.'/master.php';
 require __DIR__.'/asesor.php';
 require __DIR__.'/pendaftaran.php';
+require __DIR__.'/penjadwalan.php';
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
