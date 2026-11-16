@@ -1,5 +1,3 @@
-import { router } from '@inertiajs/react';
-
 /** Elemen yang bisa difokuskan sebagai "isian" milik sebuah pesan error, urut dari yang paling tepat. */
 const ISIAN = [
     'input:not([type=hidden]):not([disabled])',
@@ -34,39 +32,23 @@ function isianUntuk(pesan: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Gulir ke pesan error pertama (urut tampilan) lalu fokuskan isiannya, supaya pengguna
- * tidak perlu mencari sendiri kolom yang salah di form yang panjang.
+ * Gulir ke penanda error pertama dari atas (urut tampilan, bukan urut aturan validasi di server)
+ * lalu fokuskan isiannya, supaya pengguna membetulkan form berurutan dari atas ke bawah.
+ *
+ * @returns Pesan error isian tersebut, atau null bila belum ada penanda error yang tampil.
  */
-export function arahkanKeError(): boolean {
+export function arahkanKeError(): string | null {
     const pesan = Array.from(document.querySelectorAll<HTMLElement>('[data-input-error]')).find(terlihat);
 
     if (!pesan) {
-        return false;
+        return null;
     }
 
     const isian = isianUntuk(pesan);
 
-    // Isian diletakkan di tengah layar supaya label di atas dan pesan di bawahnya ikut terlihat.
+    // Isian diletakkan di tengah layar supaya label di atasnya ikut terlihat.
     (isian ?? pesan).scrollIntoView({ behavior: 'smooth', block: 'center' });
     isian?.focus({ preventScroll: true });
 
-    return true;
-}
-
-/**
- * Pasang sekali di app.tsx: setiap kiriman form Inertia yang dibalas error validasi
- * langsung diarahkan ke isian pertama yang salah.
- */
-export function pasangArahkanKeError(): void {
-    router.on('error', () => {
-        // Pesan error baru muncul setelah React merender ulang; dicoba beberapa frame.
-        let sisa = 10;
-        const coba = () => {
-            if (!arahkanKeError() && --sisa > 0) {
-                requestAnimationFrame(coba);
-            }
-        };
-
-        requestAnimationFrame(coba);
-    });
+    return pesan.textContent?.trim() || null;
 }

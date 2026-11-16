@@ -3,22 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\KartuPeserta;
-use Illuminate\Notifications\Notification;
 
 /**
- * Pemberitahuan di aplikasi untuk peserta bahwa E-ID Card-nya sudah terbit dan bisa diunduh.
+ * Pemberitahuan (di aplikasi dan email) untuk peserta bahwa E-ID Card-nya sudah terbit dan bisa diunduh.
  */
-class KartuPesertaTerbit extends Notification
+class KartuPesertaTerbit extends NotifikasiAplikasi
 {
     public function __construct(private readonly KartuPeserta $kartu) {}
-
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
 
     /**
      * @return array<string, mixed>
@@ -33,5 +24,18 @@ class KartuPesertaTerbit extends Notification
             'url' => route('sertifikasi.kartu', $p, absolute: false),
             'tipe' => 'sukses',
         ];
+    }
+
+    protected function rincian(object $notifiable): array
+    {
+        return [
+            'No. E-ID Card' => $this->kartu->nomor,
+            'No. permohonan' => $this->kartu->permohonan->nomor,
+        ];
+    }
+
+    protected function teksTombol(): string
+    {
+        return 'Unduh E-ID Card';
     }
 }

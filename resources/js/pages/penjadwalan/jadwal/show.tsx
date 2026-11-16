@@ -1,7 +1,6 @@
 import InputError from '@/components/input-error';
 import ConfirmDeleteDialog from '@/components/master/confirm-delete-dialog';
 import { StatusJadwalBadge, StatusPenugasanBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -80,7 +79,7 @@ const plotAwal = (peserta: PesertaItem[]): Plot =>
     Object.fromEntries(peserta.map((p) => [p.id_permohonan, p.id_penugasan ? p.id_penugasan.toString() : '']));
 
 export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, kendalaTetapkan }: ShowJadwalProps) {
-    const { flash, errors } = usePage<SharedData & { errors: Record<string, string> }>().props;
+    const { errors } = usePage<SharedData & { errors: Record<string, string> }>().props;
     const draf = jadwal.bisa_diubah;
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -300,18 +299,6 @@ export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, 
                     </div>
                 </div>
 
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
-
                 {draf && (kendalaTetapkan.length > 0 || plotBerubah) && (
                     <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                         <CircleAlert className="mt-0.5 size-4 shrink-0" />
@@ -502,11 +489,7 @@ export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, 
                         </div>
                     )}
 
-                    {errorPlot && (
-                        <div className="border-b px-4 py-3">
-                            <InputError message={errorPlot} />
-                        </div>
-                    )}
+                    <InputError message={errorPlot} />
 
                     {draf && asesorSiap.length === 0 ? (
                         <p className="text-muted-foreground p-10 text-center text-sm">

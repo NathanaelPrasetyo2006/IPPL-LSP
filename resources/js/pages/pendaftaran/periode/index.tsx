@@ -2,12 +2,11 @@ import ConfirmDeleteDialog from '@/components/master/confirm-delete-dialog';
 import StatCard from '@/components/master/stat-card';
 import TablePagination from '@/components/master/table-pagination';
 import { StatusPeriodeBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Paginated, type PeriodePendaftaran, type SharedData } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type Paginated, type PeriodePendaftaran } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
 import { CalendarRange, ClipboardCheck, DoorClosed, DoorOpen, Eye, LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -26,8 +25,6 @@ interface IndexProps {
 }
 
 export default function PeriodeIndex({ periode, stats }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
-
     const [target, setTarget] = useState<PeriodePendaftaran | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -79,18 +76,6 @@ export default function PeriodeIndex({ periode, stats }: IndexProps) {
                         </Link>
                     </Button>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="grid gap-4 md:grid-cols-3">
                     <StatCard icon={CalendarRange} tone="bg-blue-600" value={stats.total_periode} label="Total Periode" />

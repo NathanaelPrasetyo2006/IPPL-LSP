@@ -1,12 +1,11 @@
 import InputError from '@/components/input-error';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type ElemenForm, type SharedData } from '@/types';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type ElemenForm } from '@/types';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowDown, ArrowLeft, ArrowUp, LoaderCircle, Plus, Save, Trash2, X } from 'lucide-react';
 import { FormEventHandler, useRef } from 'react';
 
@@ -31,7 +30,6 @@ const textareaClass =
     'border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-10 w-full rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden md:text-sm';
 
 export default function ElemenKompetensi({ unit, elemen, batas }: ElemenPageProps) {
-    const { flash } = usePage<SharedData>().props;
     const kunciBerikut = useRef(elemen.length);
 
     const form = useForm<FormElemen>({
@@ -102,18 +100,6 @@ export default function ElemenKompetensi({ unit, elemen, batas }: ElemenPageProp
                         </Link>
                     </Button>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <InputError message={errors.elemen} />
 

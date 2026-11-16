@@ -8,9 +8,11 @@ use App\Http\Requests\Master\AsesorRequest;
 use App\Models\Asesor;
 use App\Models\User;
 use App\Notifications\AsesorVerifikasiAkun;
+use App\Notifications\DataAkunAsesorDiperbarui;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -133,6 +135,16 @@ class AsesorController extends Controller
         // Bila email akun yang belum aktif dikoreksi, password sementara & link verifikasi dikirim ulang ke email baru.
         $kirimUlang = $user && ! $user->isVerified() && $user->email !== $data['email'];
 
+        $sebelum = ['Nama' => $asesor->nama, 'No. registrasi' => $asesor->no_reg, 'Email login' => $user?->email];
+        $sesudah = ['Nama' => $data['nama'], 'No. registrasi' => $data['no_reg'], 'Email login' => $data['email']];
+        $perubahan = [];
+
+        foreach ($sebelum as $label => $lama) {
+            if ($lama !== null && $lama !== $sesudah[$label]) {
+                $perubahan[$label] = [$lama, $sesudah[$label]];
+            }
+        }
+
         DB::transaction(function () use ($data, $asesor, $user) {
             $asesor->update([
                 'nama' => $data['nama'],
@@ -144,6 +156,18 @@ class AsesorController extends Controller
 
         if ($kirimUlang) {
             $this->kirimAktivasi($user, $data['nama']);
+        }
+
+        // Asesor yang sudah aktif perlu tahu data akunnya diubah admin; akun yang belum aktif
+        // cukup menerima email aktivasi di atas.
+        if ($user?->isVerified() && $perubahan !== []) {
+            $notifikasi = new DataAkunAsesorDiperbarui($perubahan);
+            $user->notify($notifikasi);
+
+            // Email lama ikut dikabari supaya pemilik akun tahu bila email login diganti tanpa sepengetahuannya.
+            if (isset($perubahan['Email login'])) {
+                Notification::route('mail', $perubahan['Email login'][0])->notify($notifikasi);
+            }
         }
 
         return to_route('master.asesor.index')

@@ -3,8 +3,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { cetakKartu, namaFileKartu, unduhKartu, type KartuCanvasHandle } from '@/lib/kartu-canvas';
-import { type BreadcrumbItem, type KartuPeserta, type SharedData } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type KartuPeserta } from '@/types';
+import { Head, Link } from '@inertiajs/react';
 import { ClipboardList, Download, Printer, QrCode, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -15,7 +15,6 @@ interface KartuProps {
 }
 
 export default function KartuPesertaPage({ kartu, permohonan, lembaga }: KartuProps) {
-    const { flash } = usePage<SharedData>().props;
     const kartuRef = useRef<KartuCanvasHandle>(null);
     const [downloading, setDownloading] = useState(false);
 
@@ -55,12 +54,6 @@ export default function KartuPesertaPage({ kartu, permohonan, lembaga }: KartuPr
                         </Link>
                     </Button>
                 </div>
-
-                {flash.success && (
-                    <Alert className="max-w-3xl border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
 
                 {!kartu.berlaku && (
                     <Alert variant="destructive" className="max-w-3xl">

@@ -1,6 +1,5 @@
 import RoleAvatar from '@/components/auth/role-avatar';
 import { ROLES } from '@/components/auth/roles';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type SharedData, type UserRole } from '@/types';
@@ -131,7 +130,7 @@ const SHORTCUTS: Record<UserRole, Shortcut[]> = {
 };
 
 export default function Dashboard() {
-    const { flash, auth } = usePage<SharedData>().props;
+    const { auth } = usePage<SharedData>().props;
     const role = auth.user.role;
     const meta = ROLES[role];
     const shortcuts = SHORTCUTS[role];
@@ -141,12 +140,6 @@ export default function Dashboard() {
             <Head title="Dashboard" />
 
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
                 <div className="bg-card flex items-center gap-4 rounded-xl border p-5 shadow-xs">
                     <div className={cn('size-16 shrink-0 overflow-hidden rounded-full', meta.avatarClass)}>
                         <RoleAvatar role={role} />

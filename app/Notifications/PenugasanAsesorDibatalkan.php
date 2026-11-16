@@ -3,25 +3,16 @@
 namespace App\Notifications;
 
 use App\Models\PenugasanAsesor;
-use Illuminate\Notifications\Notification;
 
 /**
- * Pemberitahuan di aplikasi untuk asesor bahwa penawaran atau tugasnya ditarik admin.
+ * Pemberitahuan (di aplikasi dan email) untuk asesor bahwa penawaran atau tugasnya ditarik admin.
  */
-class PenugasanAsesorDibatalkan extends Notification
+class PenugasanAsesorDibatalkan extends NotifikasiAplikasi
 {
     public function __construct(
         private readonly PenugasanAsesor $penugasan,
         private readonly bool $suratTugasDicabut,
     ) {}
-
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
 
     /**
      * @return array<string, mixed>
@@ -41,5 +32,22 @@ class PenugasanAsesorDibatalkan extends Notification
             'url' => route('asesor.penugasan.show', $this->penugasan, absolute: false),
             'tipe' => 'gagal',
         ];
+    }
+
+    protected function rincian(object $notifiable): array
+    {
+        $j = $this->penugasan->jadwal;
+
+        return [
+            'Skema' => "{$j->skema->judul} ({$j->skema->nomor})",
+            'Tanggal' => $j->tanggalLengkap(),
+            'Waktu' => $j->waktu(),
+            'TUK' => $j->tuk->nama,
+        ];
+    }
+
+    protected function teksTombol(): string
+    {
+        return 'Lihat Penugasan';
     }
 }

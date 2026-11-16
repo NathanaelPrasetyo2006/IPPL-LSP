@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Enums\StatusPenugasan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\TukRequest;
+use App\Models\JadwalAsesmen;
 use App\Models\Tuk;
+use App\Notifications\LokasiTukDiperbarui;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -77,10 +80,76 @@ class TukController extends Controller
      */
     public function update(TukRequest $request, Tuk $tuk): RedirectResponse
     {
+        $sebelum = ['Nama' => $tuk->nama, 'Alamat' => $tuk->alamatLengkap()];
+
         $tuk->update($request->validated());
 
+        $dikabari = $this->kabariPerubahanLokasi($tuk, $sebelum);
+
         return to_route('master.tuk.index')
-            ->with('success', 'Lokasi TUK berhasil diperbarui.');
+            ->with('success', $dikabari > 0
+                ? "Lokasi TUK berhasil diperbarui. Perubahan diberitahukan ke {$dikabari} peserta/asesor yang terjadwal di lokasi ini."
+                : 'Lokasi TUK berhasil diperbarui.');
+    }
+
+    /**
+     * Peserta jadwal definitif dan asesor yang ditawari/menerima tugas di TUK ini (jadwal mendatang)
+     * sudah menerima nama dan alamatnya, jadi perubahan keduanya perlu dikabarkan.
+     *
+     * @param  array{Nama: string, Alamat: string}  $sebelum
+     * @return int Jumlah pengguna yang diberi tahu.
+     */
+    private function kabariPerubahanLokasi(Tuk $tuk, array $sebelum): int
+    {
+        $sesudah = ['Nama' => $tuk->nama, 'Alamat' => $tuk->alamatLengkap()];
+        $perubahan = [];
+
+        foreach ($sebelum as $label => $lama) {
+            if ($lama !== $sesudah[$label]) {
+                $perubahan[$label] = [$lama, $sesudah[$label]];
+            }
+        }
+
+        if ($perubahan === []) {
+            return 0;
+        }
+
+        $jadwal = JadwalAsesmen::query()
+            ->where('id_tuk', $tuk->id_tuk)
+            ->whereDate('tanggal', '>=', today())
+            ->with([
+                'skema',
+                'penugasan' => fn ($query) => $query->whereIn('status', StatusPenugasan::aktif())->with('asesor.user'),
+                'peserta.permohonan.dataDiri.user',
+            ])
+            ->get();
+
+        $dikabari = 0;
+
+        foreach ($jadwal as $j) {
+            $j->setRelation('tuk', $tuk);
+
+            foreach ($j->penugasan as $p) {
+                if ($user = $p->asesor->user) {
+                    $user->notify(new LokasiTukDiperbarui($j, $perubahan, route('asesor.penugasan.show', $p, absolute: false)));
+                    $dikabari++;
+                }
+            }
+
+            // Peserta jadwal draf belum diberi tahu jadwalnya; alamat terbaru ikut terkirim saat jadwal ditetapkan.
+            if (! $j->isDefinitif()) {
+                continue;
+            }
+
+            foreach ($j->peserta as $peserta) {
+                if ($user = $peserta->permohonan->dataDiri->user) {
+                    $user->notify(new LokasiTukDiperbarui($j, $perubahan, route('sertifikasi.show', $peserta->permohonan, absolute: false)));
+                    $dikabari++;
+                }
+            }
+        }
+
+        return $dikabari;
     }
 
     /**

@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\StatusPermohonan;
 use App\Enums\TujuanOtp;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Notifications\AkunAsesiDinonaktifkanSendiri;
 use App\Support\KodeVerifikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -137,6 +140,19 @@ class ProfileController extends Controller
             'email_verified_at' => null,
             'email_baru' => null,
         ])->save();
+
+        // Permohonan yang masih berjalan ikut terdampak (verifikasi, jadwal), jadi admin perlu tahu.
+        $berjalan = $user->permohonan()
+            ->whereIn('permohonan_sertifikasi.status', StatusPermohonan::aktif())
+            ->pluck('permohonan_sertifikasi.nomor')
+            ->all();
+
+        if ($berjalan !== []) {
+            Notification::send(
+                User::query()->where('role', UserRole::Admin)->get(),
+                new AkunAsesiDinonaktifkanSendiri($user->load('dataDiri'), $berjalan),
+            );
+        }
 
         Auth::logout();
 

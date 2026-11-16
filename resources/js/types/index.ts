@@ -34,6 +34,8 @@ export interface SharedData {
 }
 
 export interface Flash {
+    /** Id unik per flash, supaya toast tidak tampil dua kali untuk flash yang sama. */
+    id?: string | null;
     success?: string | null;
     error?: string | null;
     status?: string | null;

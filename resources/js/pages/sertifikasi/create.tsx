@@ -14,6 +14,7 @@ import { type BreadcrumbItem, type JenisDokumenDef, type Tuk } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { BadgeCheck, ChevronDown, ExternalLink, FileUp, Info, LoaderCircle, X } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
+import { toast } from 'sonner';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Pendaftaran Sertifikasi', href: '/sertifikasi' },
@@ -251,7 +252,6 @@ export default function CreateApl01({ periode, skema, lokasi, kodeAsesi, email, 
     const [unitTerbuka, setUnitTerbuka] = useState(false);
 
     const err = errors as Partial<Record<string, string>>;
-    const jumlahError = Object.keys(errors).length;
 
     const text = (key: keyof Profil) => ({
         id: key,
@@ -280,6 +280,12 @@ export default function CreateApl01({ periode, skema, lokasi, kodeAsesi, email, 
         post(perbaikan ? route('sertifikasi.perbaiki.store', perbaikan.ulid) : route('sertifikasi.store', [periode.ulid, skema.ulid]), {
             forceFormData: true,
             preserveScroll: (page) => Object.keys(page.props.errors).length > 0,
+            // Kesalahan isian paling atas sudah tampil sebagai toast (lib/toast); file dokumen perlu dipilih ulang.
+            onError: (errors) => {
+                if (Object.keys(errors).some((key) => key.startsWith('dokumen.'))) {
+                    toast.warning('File dokumen perlu dipilih ulang.');
+                }
+            },
         });
     };
 
@@ -337,15 +343,6 @@ export default function CreateApl01({ periode, skema, lokasi, kodeAsesi, email, 
                             <p className="mt-1 text-xs opacity-80">
                                 Nomor permohonan dan dokumen yang sudah tersimpan tetap dipakai; unggah hanya yang perlu diganti.
                             </p>
-                        </AlertDescription>
-                    </Alert>
-                )}
-
-                {jumlahError > 0 && (
-                    <Alert variant="destructive" className="max-w-5xl">
-                        <AlertDescription>
-                            Ada {jumlahError} isian yang perlu diperbaiki. Periksa kolom bertanda merah di bawah.
-                            {Object.keys(errors).some((key) => key.startsWith('dokumen.')) && ' File dokumen perlu dipilih ulang.'}
                         </AlertDescription>
                     </Alert>
                 )}

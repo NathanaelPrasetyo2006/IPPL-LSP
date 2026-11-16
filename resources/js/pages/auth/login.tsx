@@ -23,7 +23,6 @@ interface LoginForm {
 
 interface LoginProps {
     role: UserRole;
-    status?: string;
 }
 
 function LoginFooter({ role }: { role: UserRole }) {
@@ -47,7 +46,7 @@ function LoginFooter({ role }: { role: UserRole }) {
     );
 }
 
-export default function Login({ role, status }: LoginProps) {
+export default function Login({ role }: LoginProps) {
     const { data, setData, post, processing, errors, reset } = useForm<LoginForm>({
         email: '',
         password: '',
@@ -66,12 +65,6 @@ export default function Login({ role, status }: LoginProps) {
     return (
         <AuthLayout title={`Masuk sebagai ${meta.label}`} description={meta.loginDescription} header={<RoleBadge role={role} />}>
             <Head title={`Masuk ${meta.label}`} />
-
-            {status && (
-                <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                    {status}
-                </div>
-            )}
 
             <form className="flex flex-col gap-5" onSubmit={submit}>
                 <div className="grid gap-2">

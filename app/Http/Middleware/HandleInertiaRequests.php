@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -59,11 +60,24 @@ class HandleInertiaRequests extends Middleware
                     'waktu' => $notifikasi->created_at?->locale('id')->diffForHumans(),
                 ]),
             ] : null,
-            'flash' => [
-                'success' => $request->session()->get('success'),
-                'error' => $request->session()->get('error'),
-                'status' => $request->session()->get('status'),
-            ],
+            'flash' => $this->flash($request),
         ]);
+    }
+
+    /**
+     * Pesan flash yang ditampilkan sebagai toast. Id unik per respons supaya toast yang sama
+     * tidak muncul dua kali saat props lama ikut terbawa (partial reload, render ulang).
+     *
+     * @return array{id: string|null, success: mixed, error: mixed, status: mixed}
+     */
+    private function flash(Request $request): array
+    {
+        $pesan = [
+            'success' => $request->session()->get('success'),
+            'error' => $request->session()->get('error'),
+            'status' => $request->session()->get('status'),
+        ];
+
+        return ['id' => array_filter($pesan) ? (string) Str::uuid() : null, ...$pesan];
     }
 }

@@ -1,13 +1,16 @@
-import { cn } from '@/lib/utils';
 import { HTMLAttributes } from 'react';
 
 /**
- * Pesan error di bawah isian. Atribut data-input-error dipakai lib/arahkan-ke-error
- * untuk menggulir ke isian pertama yang salah, dan oleh CSS untuk memerahkan bingkai isiannya.
+ * Penanda error sebuah isian. Pesannya tidak ditampilkan di bawah isian, melainkan sebagai toast
+ * (lib/toast) untuk kesalahan paling atas di form. Penanda ini tetap dirender (tersembunyi secara
+ * visual, tetap terbaca pembaca layar) karena dipakai untuk:
+ * - lib/arahkan-ke-error: menentukan isian salah paling atas, lalu menggulir & memfokuskannya;
+ * - CSS (app.css): memerahkan bingkai setiap isian yang salah.
  */
-export default function InputError({ message, className = '', ...props }: HTMLAttributes<HTMLParagraphElement> & { message?: string }) {
+export default function InputError({ message, ...props }: HTMLAttributes<HTMLParagraphElement> & { message?: string }) {
     return message ? (
-        <p {...props} data-input-error="" role="alert" className={cn('text-sm text-red-600 dark:text-red-400', className)}>
+        // className pemanggil (jarak/perataan teks) diabaikan karena penanda ini tidak tampil.
+        <p {...props} data-input-error="" className="sr-only">
             {message}
         </p>
     ) : null;

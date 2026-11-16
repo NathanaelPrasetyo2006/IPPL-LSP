@@ -4,25 +4,13 @@ namespace App\Notifications;
 
 use App\Models\PesertaJadwal;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Jadwal definitif uji kompetensi untuk peserta: tanggal, waktu, TUK/ruang, dan asesornya.
  */
-class JadwalAsesmenDefinitif extends Notification
+class JadwalAsesmenDefinitif extends NotifikasiAplikasi
 {
     public function __construct(private readonly PesertaJadwal $peserta) {}
-
-    /**
-     * Database didahulukan supaya pemberitahuan di aplikasi tetap tersimpan
-     * walaupun pengiriman email gagal.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'mail'];
-    }
 
     public function toMail(object $notifiable): MailMessage
     {

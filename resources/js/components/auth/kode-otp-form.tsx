@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { type OtpStatus, type SharedData } from '@/types';
 import { router, useForm, usePage } from '@inertiajs/react';
-import { LoaderCircle, MailCheck, RotateCw } from 'lucide-react';
+import { LoaderCircle, RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 const PANJANG = 6;
@@ -123,7 +123,7 @@ interface KodeOtpFormProps {
  * supaya pengguna cukup membetulkan digit yang keliru.
  */
 export default function KodeOtpForm({ verifikasiUrl, kirimUlangUrl, otp, submitLabel = 'Verifikasi' }: KodeOtpFormProps) {
-    const { errors, flash } = usePage<SharedData>().props;
+    const { errors } = usePage<SharedData>().props;
     const { data, setData, post, processing } = useForm({ kode: '' });
     const [mengirim, setMengirim] = useState(false);
     const terakhirDikirim = useRef('');
@@ -168,13 +168,6 @@ export default function KodeOtpForm({ verifikasiUrl, kirimUlangUrl, otp, submitL
                 periksa();
             }}
         >
-            {flash.status && (
-                <div className="flex items-start gap-3 rounded-lg border border-emerald-500/40 bg-emerald-50 p-3 dark:bg-emerald-950/40">
-                    <MailCheck className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <p className="text-sm text-emerald-700 dark:text-emerald-400">{flash.status}</p>
-                </div>
-            )}
-
             <div className="grid gap-2">
                 <OtpInput value={data.kode} onChange={(value) => setData('kode', value)} disabled={processing} invalid={!!errors.kode} />
                 <InputError message={errors.kode} className="text-center" />

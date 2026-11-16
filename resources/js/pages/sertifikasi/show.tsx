@@ -2,13 +2,12 @@ import InputError from '@/components/input-error';
 import { DataPemohon, DataSertifikasi, DokumenList, Panel, RiwayatPermohonan } from '@/components/pendaftaran/permohonan-detail';
 import PilihLokasi from '@/components/pendaftaran/pilih-lokasi';
 import { StatusPermohonanBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type Apl02Ringkas, type BreadcrumbItem, type JadwalPeserta, type PermohonanDetail, type SharedData, type Tuk } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { type Apl02Ringkas, type BreadcrumbItem, type JadwalPeserta, type PermohonanDetail, type Tuk } from '@/types';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
     Ban,
@@ -71,7 +70,6 @@ const HASIL = {
 };
 
 export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lokasiTersedia, apl02, jadwal }: ShowProps) {
-    const { flash } = usePage<SharedData>().props;
     const hasil = HASIL[permohonan.status];
 
     const [konfirmasiBatal, setKonfirmasiBatal] = useState(false);
@@ -116,18 +114,6 @@ export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lo
                         </Link>
                     </Button>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 {permohonan.perlu_pilih_lokasi && (
                     <form

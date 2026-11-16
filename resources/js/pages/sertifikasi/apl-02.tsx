@@ -7,8 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type Apl02Elemen, type Apl02Formulir, type Apl02Jawaban, type BreadcrumbItem, type PenilaianApl02, type SharedData } from '@/types';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { type Apl02Elemen, type Apl02Formulir, type Apl02Jawaban, type BreadcrumbItem, type PenilaianApl02 } from '@/types';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, CircleCheck, Clock, IdCard, LoaderCircle, Save, Send, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
@@ -172,7 +172,6 @@ function ElemenRow({ elemen, jawaban, asesor, bisaUbah, maksBukti, error, errorB
 
 export default function Apl02(props: Apl02Props) {
     const { permohonan, kepala, unit, jawaban, status, diajukan_pada, rekomendasi, kartu, unit_belum_siap, mode, bisaUbah, maksBukti } = props;
-    const { flash } = usePage<SharedData>().props;
 
     const semuaElemen = unit.flatMap((u) => u.elemen);
 
@@ -256,18 +255,6 @@ export default function Apl02(props: Apl02Props) {
                         </Button>
                     </div>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 {status !== 'terkirim' && unit_belum_siap.length > 0 && (
                     <Alert className="border-amber-500/40 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

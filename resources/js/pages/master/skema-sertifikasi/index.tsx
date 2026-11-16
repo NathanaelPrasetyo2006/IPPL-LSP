@@ -4,14 +4,13 @@ import SkemaDetailDialog from '@/components/master/skema-detail-dialog';
 import StatCard from '@/components/master/stat-card';
 import TablePagination from '@/components/master/table-pagination';
 import UnitKompetensiDialog from '@/components/master/unit-kompetensi-dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRole } from '@/hooks/use-role';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Paginated, type SharedData, type SkemaSertifikasi, type UnitKompetensi } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type Paginated, type SkemaSertifikasi, type UnitKompetensi } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
 import { BadgeCheck, Eye, FileStack, FileUp, LayoutList, ListPlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -44,7 +43,6 @@ const actionClass = {
 };
 
 export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
     const { isAdmin } = useRole();
 
     const [search, setSearch] = useState(filters.search);
@@ -126,18 +124,6 @@ export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexPr
                         </div>
                     )}
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="grid gap-4 md:grid-cols-3">
                     <StatCard icon={BadgeCheck} tone="bg-blue-600" value={stats.total_skema} label="Total Skema Sertifikasi" />

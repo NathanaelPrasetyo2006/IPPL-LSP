@@ -17,6 +17,7 @@ use App\Models\PesertaJadwal;
 use App\Models\SkemaSertifikasi;
 use App\Models\Tuk;
 use App\Notifications\JadwalAsesmenDefinitif;
+use App\Notifications\JadwalAsesmenDiperbarui;
 use App\Notifications\PesertaPenugasanDitetapkan;
 use App\Support\JadwalPresenter;
 use Illuminate\Database\Eloquent\Builder;
@@ -194,9 +195,47 @@ class JadwalAsesmenController extends Controller
             throw ValidationException::withMessages(['kuota' => "Kuota tidak boleh kurang dari jumlah peserta yang sudah di-plot ({$jumlahPeserta})."]);
         }
 
+        $sebelum = ['Ruang' => $jadwal->ruang, 'Catatan' => $jadwal->keterangan];
+
         $jadwal->update($data);
 
-        return to_route('penjadwalan.jadwal.show', $jadwal)->with('success', 'Jadwal berhasil diperbarui.');
+        $dikabari = $this->kabariPerubahanJadwal($jadwal, $sebelum);
+
+        return to_route('penjadwalan.jadwal.show', $jadwal)->with('success', $dikabari > 0
+            ? "Jadwal berhasil diperbarui. Perubahan diberitahukan ke {$dikabari} asesor yang sudah ditawari jadwal ini."
+            : 'Jadwal berhasil diperbarui.');
+    }
+
+    /**
+     * Asesor yang penawarannya masih aktif sudah menerima rincian jadwal ini, jadi perubahan ruang
+     * atau catatan perlu dikabarkan. Tanggal, jam, dan lokasi sudah terkunci selama ada penawaran aktif.
+     *
+     * @param  array{Ruang: string|null, Catatan: string|null}  $sebelum
+     * @return int Jumlah asesor yang diberi tahu.
+     */
+    private function kabariPerubahanJadwal(JadwalAsesmen $jadwal, array $sebelum): int
+    {
+        $sesudah = ['Ruang' => $jadwal->ruang, 'Catatan' => $jadwal->keterangan];
+        $perubahan = [];
+
+        foreach ($sebelum as $label => $lama) {
+            if ((string) $lama !== (string) $sesudah[$label]) {
+                $perubahan[$label] = [$lama, $sesudah[$label]];
+            }
+        }
+
+        if ($perubahan === []) {
+            return 0;
+        }
+
+        $penugasan = $jadwal->penugasan()->whereIn('status', StatusPenugasan::aktif())->with('asesor.user')->get();
+
+        foreach ($penugasan as $p) {
+            $p->setRelation('jadwal', $jadwal);
+            $p->asesor->user?->notify(new JadwalAsesmenDiperbarui($p, $perubahan));
+        }
+
+        return $penugasan->count();
     }
 
     public function destroy(JadwalAsesmen $jadwal): RedirectResponse

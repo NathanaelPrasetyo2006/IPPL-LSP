@@ -5,28 +5,16 @@ namespace App\Notifications;
 use App\Models\PermohonanSertifikasi;
 use App\Models\Tuk;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Lokasi uji pilihan asesi dihapus admin dari periode, jadi asesi harus memilih lokasi lain.
  */
-class LokasiPermohonanPerluDipilihUlang extends Notification
+class LokasiPermohonanPerluDipilihUlang extends NotifikasiAplikasi
 {
     public function __construct(
         private readonly PermohonanSertifikasi $permohonan,
         private readonly Tuk $lokasiLama,
     ) {}
-
-    /**
-     * Database didahulukan supaya pemberitahuan di aplikasi tetap tersimpan
-     * walaupun pengiriman email gagal.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'mail'];
-    }
 
     public function toMail(object $notifiable): MailMessage
     {

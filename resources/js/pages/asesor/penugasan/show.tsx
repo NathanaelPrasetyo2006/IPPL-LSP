@@ -6,8 +6,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type JadwalRingkas, type PenugasanRingkas, type SharedData } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type JadwalRingkas, type PenugasanRingkas } from '@/types';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, CircleCheck, CircleX, FileText, LoaderCircle, MapPin } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
@@ -31,7 +31,6 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 }
 
 export default function ShowPenugasan({ penugasan, peserta }: ShowProps) {
-    const { flash } = usePage<SharedData>().props;
     const jadwal = penugasan.jadwal;
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -97,18 +96,6 @@ export default function ShowPenugasan({ penugasan, peserta }: ShowProps) {
                         )}
                     </div>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 {penugasan.bisa_direspons && (
                     <div className="flex flex-col gap-4 rounded-xl border border-amber-500/40 bg-amber-50 p-5 text-amber-900 sm:flex-row sm:items-center dark:bg-amber-950/40 dark:text-amber-200">

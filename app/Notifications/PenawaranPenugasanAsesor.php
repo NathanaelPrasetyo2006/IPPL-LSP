@@ -4,25 +4,13 @@ namespace App\Notifications;
 
 use App\Models\PenugasanAsesor;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Penawaran tugas menguji pada satu jadwal, dikirim ke asesor untuk diterima atau ditolak.
  */
-class PenawaranPenugasanAsesor extends Notification
+class PenawaranPenugasanAsesor extends NotifikasiAplikasi
 {
     public function __construct(private readonly PenugasanAsesor $penugasan) {}
-
-    /**
-     * Database didahulukan supaya pemberitahuan di aplikasi tetap tersimpan
-     * walaupun pengiriman email gagal.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'mail'];
-    }
 
     public function toMail(object $notifiable): MailMessage
     {

@@ -5,25 +5,13 @@ namespace App\Notifications;
 use App\Enums\StatusPermohonan;
 use App\Models\PermohonanSertifikasi;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Hasil verifikasi APL-01 untuk calon asesi, dikirim otomatis begitu verifikator memutuskan.
  */
-class HasilVerifikasiApl01 extends Notification
+class HasilVerifikasiApl01 extends NotifikasiAplikasi
 {
     public function __construct(private readonly PermohonanSertifikasi $permohonan) {}
-
-    /**
-     * Database didahulukan supaya pemberitahuan di aplikasi tetap tersimpan
-     * walaupun pengiriman email gagal.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'mail'];
-    }
 
     public function toMail(object $notifiable): MailMessage
     {

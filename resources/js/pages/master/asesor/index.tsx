@@ -1,15 +1,14 @@
 import ConfirmDeleteDialog from '@/components/master/confirm-delete-dialog';
 import StatCard from '@/components/master/stat-card';
 import TablePagination from '@/components/master/table-pagination';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type AsesorAccount, type AsesorStatus, type BreadcrumbItem, type Paginated, type SharedData } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { type AsesorAccount, type AsesorStatus, type BreadcrumbItem, type Paginated } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
 import { CircleCheck, KeyRound, LoaderCircle, MailWarning, Pencil, Plus, Search, Send, Trash2, UserCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -69,7 +68,6 @@ function StatusBadge({ status }: { status: AsesorStatus }) {
 }
 
 export default function AsesorIndex({ asesor, filters, stats }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
     const getInitials = useInitials();
 
     const [search, setSearch] = useState(filters.search);
@@ -143,18 +141,6 @@ export default function AsesorIndex({ asesor, filters, stats }: IndexProps) {
                         </Link>
                     </Button>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="grid gap-4 md:grid-cols-3">
                     <StatCard icon={UserCheck} tone="bg-blue-600" value={stats.total_asesor} label="Total Akun Asesor" />

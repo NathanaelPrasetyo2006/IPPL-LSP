@@ -9,8 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type AsesorBiodata, type AsesorBiodataOptions, type BreadcrumbItem, type SharedData } from '@/types';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { type AsesorBiodata, type AsesorBiodataOptions, type BreadcrumbItem } from '@/types';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { CircleCheck, IdCard, ImageUp, Info, LoaderCircle, X } from 'lucide-react';
 import { FormEventHandler, useEffect, useMemo, useRef } from 'react';
 
@@ -78,7 +78,6 @@ function Section({ title, description, children }: { title: string; description:
 }
 
 export default function Biodata({ asesor, options }: BiodataProps) {
-    const { flash } = usePage<SharedData>().props;
     const getInitials = useInitials();
 
     const { data, setData, post, errors, processing } = useForm<BiodataForm>({
@@ -165,13 +164,7 @@ export default function Biodata({ asesor, options }: BiodataProps) {
                     </Button>
                 </div>
 
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {!asesor.lengkap && !flash.success && (
+                {!asesor.lengkap && (
                     <Alert className="border-amber-500/40 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                         <Info className="size-4" />
                         <AlertDescription>

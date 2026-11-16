@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { router } from '@inertiajs/react';
 import { Download, FileSpreadsheet, LoaderCircle, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 interface ImportSkemaDialogProps {
     open: boolean;
@@ -38,7 +39,6 @@ export default function ImportSkemaDialog({ open, onOpenChange }: ImportSkemaDia
     const [mengirim, setMengirim] = useState(false);
     const [errorServer, setErrorServer] = useState<Masalah[]>([]);
     const [seret, setSeret] = useState(false);
-    const [fileDitolak, setFileDitolak] = useState<string[]>([]);
 
     // Mulai dari kosong setiap dialog dibuka.
     useEffect(() => {
@@ -46,7 +46,6 @@ export default function ImportSkemaDialog({ open, onOpenChange }: ImportSkemaDia
             setFiles([]);
             setHasil(null);
             setErrorServer([]);
-            setFileDitolak([]);
         }
     }, [open]);
 
@@ -96,10 +95,9 @@ export default function ImportSkemaDialog({ open, onOpenChange }: ImportSkemaDia
         const gabung = [...files.filter((file) => !dipakai.some((b) => b.name === file.name)), ...dipakai];
 
         setFiles(gabung.slice(0, MAKS_FILE));
-        setFileDitolak([
-            ...terlaluBesar.map((file) => `${file.name} melebihi ${MAKS_UKURAN_MB} MB.`),
-            ...gabung.slice(MAKS_FILE).map((file) => `${file.name} tidak dipakai karena maksimal ${MAKS_FILE} file.`),
-        ]);
+
+        terlaluBesar.forEach((file) => toast.error(`${file.name} melebihi ${MAKS_UKURAN_MB} MB.`));
+        gabung.slice(MAKS_FILE).forEach((file) => toast.error(`${file.name} tidak dipakai karena maksimal ${MAKS_FILE} file.`));
 
         if (inputRef.current) {
             inputRef.current.value = '';
@@ -125,6 +123,22 @@ export default function ImportSkemaDialog({ open, onOpenChange }: ImportSkemaDia
     }, [hasil]);
 
     const masalah = [...(hasil?.masalah ?? []), ...errorServer];
+
+    // Masalah isi file diumumkan lewat toast (mulai dari yang paling atas); rincian per baris tetap
+    // tercantum di dialog karena bisa puluhan. Error dari server sudah di-toast oleh lib/toast.
+    useEffect(() => {
+        const masalahFile = hasil?.masalah ?? [];
+
+        if (membaca || masalahFile.length === 0) {
+            return;
+        }
+
+        const [pertama] = masalahFile;
+        toast.error(masalahFile.length > 1 ? `File berisi ${masalahFile.length} masalah.` : 'File berisi 1 masalah.', {
+            id: 'import-skema',
+            description: `${pertama.sumber ? `${labelSumber(pertama.sumber)}: ` : ''}${pertama.pesan}`,
+        });
+    }, [hasil, membaca]);
     const bisaImport = hasil !== null && masalah.length === 0 && (hasil.skema.length > 0 || hasil.unit.length > 0) && !membaca;
 
     const kirim = () => {
@@ -213,14 +227,6 @@ export default function ImportSkemaDialog({ open, onOpenChange }: ImportSkemaDia
                         onChange={(e) => tambahFile(e.target.files)}
                     />
                 </label>
-
-                {fileDitolak.length > 0 && (
-                    <ul className="text-destructive space-y-0.5 text-sm">
-                        {fileDitolak.map((pesan) => (
-                            <li key={pesan}>{pesan}</li>
-                        ))}
-                    </ul>
-                )}
 
                 {files.length > 0 && (
                     <ul className="divide-y rounded-lg border text-sm">

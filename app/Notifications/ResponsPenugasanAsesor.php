@@ -3,22 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\PenugasanAsesor;
-use Illuminate\Notifications\Notification;
 
 /**
- * Pemberitahuan di aplikasi untuk admin bahwa asesor menerima atau menolak penawaran tugas.
+ * Pemberitahuan (di aplikasi dan email) untuk admin bahwa asesor menerima atau menolak penawaran tugas.
  */
-class ResponsPenugasanAsesor extends Notification
+class ResponsPenugasanAsesor extends NotifikasiAplikasi
 {
     public function __construct(private readonly PenugasanAsesor $penugasan) {}
-
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
 
     /**
      * @return array<string, mixed>
@@ -37,5 +28,22 @@ class ResponsPenugasanAsesor extends Notification
             'url' => route('penjadwalan.jadwal.show', $j, absolute: false),
             'tipe' => $diterima ? 'sukses' : 'peringatan',
         ];
+    }
+
+    protected function rincian(object $notifiable): array
+    {
+        $j = $this->penugasan->jadwal;
+
+        return [
+            'Asesor' => "{$this->penugasan->asesor->nama} (No. Reg. {$this->penugasan->asesor->no_reg})",
+            'Skema' => "{$j->skema->judul} ({$j->skema->nomor})",
+            'Waktu' => $j->waktu(),
+            'TUK' => $j->tuk->nama,
+        ];
+    }
+
+    protected function teksTombol(): string
+    {
+        return 'Lihat Jadwal';
     }
 }

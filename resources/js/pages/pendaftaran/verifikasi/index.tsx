@@ -1,15 +1,14 @@
 import StatCard from '@/components/master/stat-card';
 import TablePagination from '@/components/master/table-pagination';
 import { StatusPermohonanBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type Paginated, type PermohonanRingkas, type SharedData } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type Paginated, type PermohonanRingkas } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
 import { CircleCheck, CircleX, Clock, Search, SearchCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -37,7 +36,6 @@ const TABS = [
 ];
 
 export default function VerifikasiIndex({ permohonan, filters, stats, periodeOptions }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
     const [search, setSearch] = useState(filters.search);
     const isFirstRender = useRef(true);
 
@@ -81,12 +79,6 @@ export default function VerifikasiIndex({ permohonan, filters, stats, periodeOpt
                         Periksa kelengkapan berkas calon asesi lalu tetapkan status diterima atau ditolak. Asesi otomatis mendapat notifikasi.
                     </p>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="grid gap-4 md:grid-cols-3">
                     <StatCard icon={Clock} tone="bg-amber-500" value={stats.diajukan} label="Menunggu Verifikasi" />

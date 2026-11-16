@@ -3,22 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\PermohonanSertifikasi;
-use Illuminate\Notifications\Notification;
 
 /**
- * Pemberitahuan di aplikasi untuk admin bahwa peserta sudah mengirim FR-APL-02.
+ * Pemberitahuan (di aplikasi dan email) untuk admin bahwa peserta sudah mengirim FR-APL-02.
  */
-class AsesmenMandiriMasuk extends Notification
+class AsesmenMandiriMasuk extends NotifikasiAplikasi
 {
     public function __construct(private readonly PermohonanSertifikasi $permohonan) {}
-
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database'];
-    }
 
     /**
      * @return array<string, mixed>
@@ -31,5 +22,19 @@ class AsesmenMandiriMasuk extends Notification
             'url' => route('pendaftaran.verifikasi.apl-02', $this->permohonan, absolute: false),
             'tipe' => 'info',
         ];
+    }
+
+    protected function rincian(object $notifiable): array
+    {
+        return [
+            'No. permohonan' => $this->permohonan->nomor,
+            'Kode asesi' => $this->permohonan->dataDiri->kode_asesi,
+            'Lokasi uji' => $this->permohonan->tuk?->nama,
+        ];
+    }
+
+    protected function teksTombol(): string
+    {
+        return 'Lihat APL-02';
     }
 }

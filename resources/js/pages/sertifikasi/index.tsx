@@ -1,9 +1,8 @@
 import { StatusPermohonanBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type PermohonanRingkas, type SharedData } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type PermohonanRingkas } from '@/types';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, BadgeCheck, CalendarRange, CircleCheck, FileText, Inbox, Info, MapPinOff, PencilLine, RotateCcw } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Pendaftaran Sertifikasi', href: '/sertifikasi' }];
@@ -36,8 +35,6 @@ interface IndexProps {
 }
 
 export default function SertifikasiIndex({ kodeAsesi, periode, permohonan }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
-
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Pendaftaran Sertifikasi" />
@@ -58,18 +55,6 @@ export default function SertifikasiIndex({ kodeAsesi, periode, permohonan }: Ind
                         </span>
                     )}
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <section className="grid gap-4">
                     <h2 className="text-lg font-semibold">Periode yang dibuka</h2>

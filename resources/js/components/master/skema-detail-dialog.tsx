@@ -1,12 +1,12 @@
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { type SharedData, type SkemaSertifikasi, type UnitKompetensi } from '@/types';
+import { type SkemaSertifikasi, type UnitKompetensi } from '@/types';
 import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { CircleCheck, GripVertical, LayoutList, ListChecks, ListPlus, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -121,7 +121,6 @@ function UnitRow({ unit, nomor, canManage, terkunci, onEdit, onDelete }: UnitRow
 }
 
 export default function SkemaDetailDialog({ skema, onOpenChange, canManage, onAddUnit, onEditUnit }: SkemaDetailDialogProps) {
-    const { flash } = usePage<SharedData>().props;
     const asal = skema?.unit_kompetensi ?? [];
 
     // Drag and drop serta hapus hanya mengubah daftar lokal; baru tersimpan saat admin menekan Simpan.
@@ -241,12 +240,6 @@ export default function SkemaDetailDialog({ skema, onOpenChange, canManage, onAd
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
-                    {canManage && flash.error && (
-                        <p className="border-destructive/40 bg-destructive/5 text-destructive mb-3 rounded-lg border px-3 py-2 text-sm">
-                            {flash.error}
-                        </p>
-                    )}
-
                     {units.length === 0 ? (
                         <div className="text-muted-foreground rounded-lg border border-dashed py-10 text-center text-sm">
                             {dihapus.length > 0 ? 'Semua unit akan dihapus setelah disimpan.' : 'Skema ini belum punya unit kompetensi.'}

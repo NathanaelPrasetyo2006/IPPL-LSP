@@ -1,7 +1,7 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
-import { type JadwalRingkas, type SharedData } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { type JadwalRingkas } from '@/types';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Printer, TriangleAlert } from 'lucide-react';
 
 interface SuratTugasProps {
@@ -32,7 +32,6 @@ function Baris({ label, children }: { label: string; children: React.ReactNode }
  * Halaman ini sengaja tanpa sidebar supaya hasil cetaknya bersih.
  */
 export default function SuratTugas({ surat, lembaga, kembali }: SuratTugasProps) {
-    const { flash } = usePage<SharedData>().props;
     const { asesor, jadwal } = surat;
 
     return (
@@ -53,10 +52,6 @@ export default function SuratTugas({ surat, lembaga, kembali }: SuratTugasProps)
                         Cetak / Simpan PDF
                     </Button>
                 </div>
-
-                {flash.success && (
-                    <p className="rounded-lg border border-emerald-500/40 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{flash.success}</p>
-                )}
 
                 {!surat.berlaku && (
                     <p className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-50 px-4 py-3 text-sm text-red-800">

@@ -15,11 +15,14 @@ use App\Models\PermohonanSertifikasi;
 use App\Models\SkemaSertifikasi;
 use App\Models\Tuk;
 use App\Models\User;
+use App\Notifications\LokasiUjiDipilihUlang;
 use App\Notifications\PermohonanApl01Masuk;
+use App\Notifications\PermohonanDibatalkanAsesi;
 use App\Support\AsesmenMandiriPresenter;
 use App\Support\JadwalPresenter;
 use App\Support\PenyimpananDokumen;
 use App\Support\PermohonanPresenter;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -182,6 +185,9 @@ class PendaftaranSertifikasiController extends Controller
             $permohonan->catatStatus(StatusPermohonan::Dibatalkan, 'Dibatalkan oleh asesi.', $request->user());
         });
 
+        // Admin perlu tahu supaya tidak lagi memverifikasi permohonan yang sudah dibatalkan.
+        Notification::send($this->admin(), new PermohonanDibatalkanAsesi($permohonan->load(['dataDiri', 'skema', 'periode'])));
+
         return to_route('sertifikasi.index')
             ->with('success', "Permohonan skema {$permohonan->skema->judul} dibatalkan. Anda bisa mengajukannya kembali atau mendaftar skema lain selama periode masih dibuka.");
     }
@@ -222,6 +228,9 @@ class PendaftaranSertifikasiController extends Controller
         );
 
         $permohonan->gantiLokasi((int) $data['id_tuk'], 'Dipilih ulang oleh asesi.', $request->user());
+
+        // Peserta dengan lokasi baru bisa dijadwalkan lagi oleh admin.
+        Notification::send($this->admin(), new LokasiUjiDipilihUlang($permohonan->load(['dataDiri', 'skema', 'tuk'])));
 
         return back()->with('success', 'Lokasi uji berhasil disimpan.');
     }
@@ -317,6 +326,7 @@ class PendaftaranSertifikasiController extends Controller
     {
         $user = $request->user();
         $data = $request->validated();
+        $diajukanUlang = $permohonan !== null;
         $fileBaru = [];
         $fileLama = [];
         $dokumenSebelumnya = $user->dataDiri?->dokumenDipakaiUlang($permohonan) ?? collect();
@@ -425,10 +435,20 @@ class PendaftaranSertifikasiController extends Controller
 
         PenyimpananDokumen::hapus($fileLama);
 
-        $permohonan->load(['skema', 'dataDiri']);
-        Notification::send(User::query()->where('role', UserRole::Admin)->get(), new PermohonanApl01Masuk($permohonan));
+        $permohonan->load(['skema', 'dataDiri', 'periode', 'tuk']);
+        Notification::send($this->admin(), new PermohonanApl01Masuk($permohonan, $diajukanUlang));
 
         return $permohonan;
+    }
+
+    /**
+     * Semua akun admin LSP, penerima pemberitahuan dari tindakan asesi.
+     *
+     * @return Collection<int, User>
+     */
+    private function admin(): Collection
+    {
+        return User::query()->where('role', UserRole::Admin)->get();
     }
 
     /**

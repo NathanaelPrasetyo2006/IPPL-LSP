@@ -1,13 +1,12 @@
 import ConfirmDeleteDialog from '@/components/master/confirm-delete-dialog';
 import TablePagination from '@/components/master/table-pagination';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRole } from '@/hooks/use-role';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Paginated, type SharedData, type Tuk } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type Paginated, type Tuk } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -28,7 +27,6 @@ interface IndexProps {
 }
 
 export default function TukIndex({ tuk, filters }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
     const { isAdmin } = useRole();
 
     const [search, setSearch] = useState(filters.search);
@@ -87,18 +85,6 @@ export default function TukIndex({ tuk, filters }: IndexProps) {
                         </Button>
                     )}
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="bg-card rounded-xl border shadow-xs">
                     <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">

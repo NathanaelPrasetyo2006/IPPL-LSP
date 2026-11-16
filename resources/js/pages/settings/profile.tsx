@@ -25,10 +25,9 @@ interface ProfileProps {
     emailBaru: string | null;
     otp: OtpStatus | null;
     bisaNonaktif: boolean;
-    status?: string;
 }
 
-export default function Profile({ emailBaru, otp, bisaNonaktif, status }: ProfileProps) {
+export default function Profile({ emailBaru, otp, bisaNonaktif }: ProfileProps) {
     const { auth } = usePage<SharedData>().props;
 
     const { data, setData, patch, errors, processing } = useForm({
@@ -79,12 +78,6 @@ export default function Profile({ emailBaru, otp, bisaNonaktif, status }: Profil
                         </div>
                     ) : (
                         <form onSubmit={submit} className="space-y-6">
-                            {status && (
-                                <p className="rounded-lg border border-emerald-500/40 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                                    {status}
-                                </p>
-                            )}
-
                             <div className="grid gap-2">
                                 <Label htmlFor="email" required>
                                     Alamat email

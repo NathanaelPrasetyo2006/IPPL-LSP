@@ -1,10 +1,9 @@
 import StatCard from '@/components/master/stat-card';
 import { StatusJadwalBadge, StatusPenugasanBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type JadwalRingkas, type PenugasanRingkas, type SharedData } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type JadwalRingkas, type PenugasanRingkas } from '@/types';
+import { Head, Link } from '@inertiajs/react';
 import { CalendarCheck, CalendarDays, ChevronRight, Clock, MapPin, UsersRound } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Penugasan Asesor', href: '/asesor/penugasan' }];
@@ -20,8 +19,6 @@ interface IndexProps {
 }
 
 export default function PenugasanIndex({ penugasan, stats }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
-
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Penugasan Asesor" />
@@ -33,18 +30,6 @@ export default function PenugasanIndex({ penugasan, stats }: IndexProps) {
                         Penawaran tugas menguji dari admin LSP. Konfirmasi kesediaan Anda; surat tugas terbit otomatis saat Anda menerima.
                     </p>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <StatCard icon={Clock} tone="bg-amber-500" value={stats.menunggu} label="Penawaran Menunggu Konfirmasi" />

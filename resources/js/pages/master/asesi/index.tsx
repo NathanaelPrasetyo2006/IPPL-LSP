@@ -1,7 +1,6 @@
 import InputError from '@/components/input-error';
 import StatCard from '@/components/master/stat-card';
 import TablePagination from '@/components/master/table-pagination';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -10,8 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type AkunAsesi, type BreadcrumbItem, type Paginated, type SharedData, type StatusAkunAsesi } from '@/types';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { type AkunAsesi, type BreadcrumbItem, type Paginated, type StatusAkunAsesi } from '@/types';
+import { Head, router, useForm } from '@inertiajs/react';
 import { CircleCheck, LoaderCircle, Lock, Search, UserCheck, UserMinus, UserRoundX, Users } from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 
@@ -73,7 +72,6 @@ function StatusBadge({ status }: { status: StatusAkunAsesi }) {
 }
 
 export default function AsesiIndex({ asesi, filters, stats }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
     const getInitials = useInitials();
 
     const [search, setSearch] = useState(filters.search);
@@ -155,18 +153,6 @@ export default function AsesiIndex({ asesi, filters, stats }: IndexProps) {
                         permohonan tetap tersimpan.
                     </p>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard icon={Users} tone="bg-blue-600" value={stats.total} label="Total Akun Asesi" />

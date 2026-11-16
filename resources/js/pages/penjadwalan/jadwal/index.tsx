@@ -1,14 +1,13 @@
 import StatCard from '@/components/master/stat-card';
 import TablePagination from '@/components/master/table-pagination';
 import { StatusJadwalBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type Paginated, type SharedData, type StatusJadwal } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type Paginated, type StatusJadwal } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
 import { CalendarCheck, FilePen, Hourglass, Plus, UsersRound } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -47,8 +46,6 @@ interface IndexProps {
 const SEMUA = 'semua';
 
 export default function JadwalIndex({ jadwal, filters, stats }: IndexProps) {
-    const { flash } = usePage<SharedData>().props;
-
     const filter = (status: string) => {
         router.get(route('penjadwalan.jadwal.index'), status === SEMUA ? {} : { status }, {
             preserveState: true,
@@ -77,18 +74,6 @@ export default function JadwalIndex({ jadwal, filters, stats }: IndexProps) {
                         </Link>
                     </Button>
                 </div>
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard icon={FilePen} tone="bg-slate-500" value={stats.draf} label="Draf Jadwal" />

@@ -1,14 +1,13 @@
 import InputError from '@/components/input-error';
 import { DataPemohon, DataSertifikasi, DokumenList, Panel, RiwayatPermohonan } from '@/components/pendaftaran/permohonan-detail';
 import { StatusPermohonanBadge } from '@/components/pendaftaran/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type Apl02Ringkas, type BreadcrumbItem, type PermohonanDetail, type SharedData } from '@/types';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, CircleCheck, CircleX, ClipboardCheck, ClipboardList, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { type Apl02Ringkas, type BreadcrumbItem, type PermohonanDetail } from '@/types';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowLeft, CircleCheck, CircleX, ClipboardCheck, ClipboardList, LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 type VerifikasiForm = {
@@ -56,7 +55,6 @@ function CekToggle({ value, onChange, disabled }: { value: boolean | undefined; 
 }
 
 export default function VerifikasiShow({ permohonan, apl02 }: { permohonan: PermohonanDetail; apl02: Apl02Ringkas | null }) {
-    const { flash } = usePage<SharedData>().props;
     const sudahDiputuskan = permohonan.status !== 'diajukan';
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -131,19 +129,6 @@ export default function VerifikasiShow({ permohonan, apl02 }: { permohonan: Perm
                                   : 'belum diisi peserta'}
                         </span>
                     </p>
-                )}
-
-                {flash.success && (
-                    <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <AlertDescription>{flash.success}</AlertDescription>
-                    </Alert>
-                )}
-
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <TriangleAlert className="size-4" />
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
                 )}
 
                 <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
