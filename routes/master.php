@@ -3,6 +3,7 @@
 use App\Http\Controllers\Master\AsesiController;
 use App\Http\Controllers\Master\AsesorController;
 use App\Http\Controllers\Master\ElemenKompetensiController;
+use App\Http\Controllers\Master\ImportElemenKompetensiController;
 use App\Http\Controllers\Master\ImportSkemaSertifikasiController;
 use App\Http\Controllers\Master\SkemaSertifikasiController;
 use App\Http\Controllers\Master\TukController;
@@ -30,6 +31,8 @@ Route::middleware('auth')
             // Hapus unit dilakukan lewat susun() bersama perubahan urutan, saat admin menekan Simpan.
             Route::put('skema-sertifikasi/{skema}/unit-kompetensi/susun', [UnitKompetensiController::class, 'susun'])
                 ->name('skema-sertifikasi.unit-kompetensi.susun');
+
+            Route::post('unit-kompetensi/elemen/import', ImportElemenKompetensiController::class)->name('unit-kompetensi.elemen.import');
 
             // Elemen & pertanyaan asesmen mandiri (FR-APL-02) satu unit, disimpan sekaligus.
             Route::get('unit-kompetensi/{unit}/elemen', [ElemenKompetensiController::class, 'edit'])->name('unit-kompetensi.elemen.edit');

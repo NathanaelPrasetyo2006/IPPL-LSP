@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Master;
 
 use App\Models\SkemaSertifikasi;
+use App\Rules\BukanPlaceholder;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -25,15 +26,15 @@ class ImportSkemaSertifikasiRequest extends FormRequest
         return [
             'skema' => ['present', 'array', 'max:'.self::MAKS_SKEMA],
             'skema.*' => ['array:nomor,judul'],
-            'skema.*.nomor' => ['required', 'string', 'max:100', 'not_regex:/\s/u', 'distinct'],
+            'skema.*.nomor' => ['required', 'string', 'max:100', 'not_regex:/\s/u', 'distinct', new BukanPlaceholder],
             // Boleh kosong bila skema sudah terdaftar; skema baru wajib bernama (dicek di after()).
-            'skema.*.judul' => ['nullable', 'string', 'max:255'],
+            'skema.*.judul' => ['nullable', 'string', 'max:255', new BukanPlaceholder],
 
             'unit' => ['present', 'array', 'max:'.self::MAKS_UNIT],
             'unit.*' => ['array:nomor_skema,kode,judul'],
-            'unit.*.nomor_skema' => ['required', 'string', 'max:100'],
-            'unit.*.kode' => ['required', 'string', 'max:100', 'not_regex:/\s/u'],
-            'unit.*.judul' => ['required', 'string', 'max:255'],
+            'unit.*.nomor_skema' => ['required', 'string', 'max:100', new BukanPlaceholder],
+            'unit.*.kode' => ['required', 'string', 'max:100', 'not_regex:/\s/u', new BukanPlaceholder],
+            'unit.*.judul' => ['required', 'string', 'max:255', new BukanPlaceholder],
         ];
     }
 

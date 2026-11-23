@@ -86,7 +86,7 @@ class ElemenKompetensiRequest extends FormRequest
         ]);
     }
 
-    private static function rapikan(mixed $teks): mixed
+    public static function rapikan(mixed $teks): mixed
     {
         if (! is_string($teks)) {
             return $teks;

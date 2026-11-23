@@ -2,9 +2,10 @@
  * Membaca file import skema & unit kompetensi (Excel, ODS, Numbers, CSV/TSV) di browser.
  *
  * Kolom dikenali dari judulnya, jadi susunan kolom bebas. Bentuk yang didukung:
- * - satu sheet gabungan: Kode Skema, Nama Skema, Kode Unit, Judul Unit (sel skema boleh
+ * - satu sheet gabungan: kode_skema, nama_skema, kode_unit, judul_unit (sel skema boleh
  *   digabung/dikosongkan di baris berikutnya, otomatis mengikuti skema di atasnya);
- * - sheet atau file terpisah: Kode Skema + Nama Skema, lalu Kode Skema + Kode Unit + Judul Unit.
+ * - sheet atau file terpisah: kode_skema + nama_skema, lalu kode_skema + kode_unit + judul_unit.
+ * Judul lama yang memakai spasi (mis. "Kode Skema") tetap terbaca.
  */
 
 /** Ekstensi untuk atribut accept pada input file. */
@@ -63,18 +64,32 @@ type KolomMentah = Kolom | 'kode' | 'nama';
 
 const BARIS_CARI_JUDUL = 20;
 
-const bersihkanTeks = (nilai: unknown) =>
+export const bersihkanTeks = (nilai: unknown) =>
     String(nilai ?? '')
         .replace(/\s+/g, ' ')
         .trim();
 
 // Kode diseragamkan seperti di form tambah: tanpa spasi dan huruf besar.
-const bersihkanKode = (nilai: unknown) =>
+export const bersihkanKode = (nilai: unknown) =>
     String(nilai ?? '')
         .replace(/\s/g, '')
         .toUpperCase();
 
-const samaNama = (a: string, b: string) => a.localeCompare(b, 'id', { sensitivity: 'accent' }) === 0;
+export const samaNama = (a: string, b: string) => a.localeCompare(b, 'id', { sensitivity: 'accent' }) === 0;
+
+/**
+ * Isi template yang belum diganti, mis. "<kode skema 1>". Polanya spesifik supaya teks wajar
+ * seperti "<div>" pada soal web tetap diterima. Sama dengan App\Rules\BukanPlaceholder.
+ */
+export const adalahPlaceholder = (nilai: unknown) =>
+    /^<\s*(?:(?:kode|nama|judul)[\s_]*(?:skema|unit|elemen)|pertanyaan)[\s_]*[\d.]*\s*>$/i.test(bersihkanTeks(nilai));
+
+/** Pesan untuk satu baris yang masih memuat placeholder, atau null bila tidak ada. */
+export function pesanPlaceholder(sel: unknown[]): string | null {
+    const tersisa = sel.filter(adalahPlaceholder).map(bersihkanTeks);
+
+    return tersisa.length > 0 ? `Masih berisi placeholder ${tersisa.join(', ')}. Ganti dengan data sebenarnya.` : null;
+}
 
 export const labelSumber = (sumber: SumberBaris) => `${sumber.file} › ${sumber.sheet}, baris ${sumber.baris}`;
 
@@ -97,6 +112,11 @@ function kenaliKolom(judul: string): KolomMentah | null {
 
     const ada = (...daftar: string[]) => daftar.some((k) => kata.includes(k));
     const hanya = (...daftar: string[]) => kata.every((k) => daftar.includes(k));
+
+    // Kolom milik file soal APL-02; tanpa ini "nama_elemen" terbaca sebagai judul unit dan menimpanya.
+    if (ada('elemen', 'element', 'pertanyaan', 'soal', 'question')) {
+        return null;
+    }
 
     const kode = ada('kode', 'kd', 'code', 'nomor', 'no', 'number');
     const nama = ada('nama', 'judul', 'name', 'title');
@@ -235,8 +255,8 @@ class PengumpulData {
         const jenis: JenisSheet = punyaUnit ? (kolom.kode_skema !== undefined && kolom.nama_skema !== undefined ? 'gabungan' : 'unit') : 'skema';
 
         const kurang = punyaUnit
-            ? [kolom.kode_unit === undefined && 'Kode Unit', kolom.nama_unit === undefined && 'Judul Unit']
-            : [kolom.nama_skema === undefined && 'Nama Skema'];
+            ? [kolom.kode_unit === undefined && 'kode_unit', kolom.nama_unit === undefined && 'judul_unit']
+            : [kolom.nama_skema === undefined && 'nama_skema'];
         const kolomKurang = kurang.filter(Boolean);
 
         if (kolomKurang.length > 0) {
@@ -266,6 +286,24 @@ class PengumpulData {
             }
 
             jumlahBaris++;
+
+            const placeholder = pesanPlaceholder([
+                sel(isi, kolom.kode_skema),
+                sel(isi, kolom.nama_skema),
+                sel(isi, kolom.kode_unit),
+                sel(isi, kolom.nama_unit),
+            ]);
+
+            if (placeholder) {
+                this.masalah.push({ sumber, pesan: placeholder });
+
+                // Baris di bawahnya yang mengikuti skema ini tidak perlu ikut dilaporkan "tanpa kode skema".
+                if (kodeSkema) {
+                    skemaAktif = { nomor: kodeSkema, nama: null };
+                }
+
+                continue;
+            }
 
             if (kodeSkema) {
                 skemaAktif = { nomor: kodeSkema, nama: namaSkema || null };
@@ -313,7 +351,7 @@ class PengumpulData {
             if (this.sheet.every((s) => s.file !== file || s.jenis === null)) {
                 this.masalah.push({
                     sumber: null,
-                    pesan: `${file}: judul kolom tidak dikenali. Gunakan judul seperti Kode Skema, Nama Skema, Kode Unit, Judul Unit.`,
+                    pesan: `${file}: judul kolom tidak dikenali. Gunakan judul kode_skema, nama_skema, kode_unit, judul_unit.`,
                 });
             }
         }
@@ -381,8 +419,8 @@ class PengumpulData {
                 sumber: mentah.sumber,
                 pesan:
                     cocok.length === 0
-                        ? `Skema "${nama}" tidak ditemukan di file. Tambahkan kolom Kode Skema pada sheet unit.`
-                        : `Ada lebih dari satu skema bernama "${nama}". Tambahkan kolom Kode Skema pada sheet unit.`,
+                        ? `Skema "${nama}" tidak ditemukan di file. Tambahkan kolom kode_skema pada sheet unit.`
+                        : `Ada lebih dari satu skema bernama "${nama}". Tambahkan kolom kode_skema pada sheet unit.`,
             });
 
             return null;
@@ -400,7 +438,7 @@ class PengumpulData {
             this.masalah.push({
                 sumber: this.sheetTanpaSkema.has(kunciSheet) ? null : mentah.sumber,
                 pesan: this.sheetTanpaSkema.has(kunciSheet)
-                    ? `${mentah.sumber.file} › ${mentah.sumber.sheet}: unit tidak menyebut skemanya. Tambahkan kolom Kode Skema.`
+                    ? `${mentah.sumber.file} › ${mentah.sumber.sheet}: unit tidak menyebut skemanya. Tambahkan kolom kode_skema.`
                     : 'Unit ini tidak memiliki kode skema.',
             });
         }
@@ -412,12 +450,15 @@ class PengumpulData {
 const fileTeks = (nama: string) => /\.(csv|tsv|txt)$/i.test(nama);
 
 /**
- * Baca semua sheet dari semua file lalu gabungkan menjadi satu daftar skema dan unit.
+ * Baca setiap sheet berisi data dari semua file. Dipakai bersama oleh import skema dan import soal APL-02.
  */
-export async function bacaFileImport(files: File[]): Promise<HasilBaca> {
+export async function bacaSemuaSheet(
+    files: File[],
+    terimaSheet: (file: string, sheet: string, baris: unknown[][], barisAwal: number) => void,
+    laporkan: (masalah: Masalah) => void,
+) {
     // Dimuat saat dibutuhkan saja supaya halaman daftar skema tetap ringan.
     const XLSX = await import('xlsx');
-    const pengumpul = new PengumpulData();
 
     for (const file of files) {
         let buku: import('xlsx').WorkBook;
@@ -428,12 +469,12 @@ export async function bacaFileImport(files: File[]): Promise<HasilBaca> {
                 ? XLSX.read(await file.text(), { type: 'string', raw: true })
                 : XLSX.read(await file.arrayBuffer(), { type: 'array', cellFormula: false, cellHTML: false });
         } catch {
-            pengumpul.masalah.push({ sumber: null, pesan: `${file.name}: file tidak bisa dibaca. Pastikan formatnya Excel, ODS, atau CSV.` });
+            laporkan({ sumber: null, pesan: `${file.name}: file tidak bisa dibaca. Pastikan formatnya Excel, ODS, atau CSV.` });
             continue;
         }
 
         if (buku.SheetNames.every((namaSheet) => !buku.Sheets[namaSheet]?.['!ref'])) {
-            pengumpul.masalah.push({ sumber: null, pesan: `${file.name}: file kosong.` });
+            laporkan({ sumber: null, pesan: `${file.name}: file kosong.` });
             continue;
         }
 
@@ -447,27 +488,40 @@ export async function bacaFileImport(files: File[]): Promise<HasilBaca> {
             const barisAwal = XLSX.utils.decode_range(lembar['!ref']).s.r;
             const baris = XLSX.utils.sheet_to_json<unknown[]>(lembar, { header: 1, raw: false, defval: '', blankrows: true });
 
-            pengumpul.bacaSheet(file.name, namaSheet, baris, barisAwal);
+            terimaSheet(file.name, namaSheet, baris, barisAwal);
         }
     }
+}
+
+/**
+ * Baca semua sheet dari semua file lalu gabungkan menjadi satu daftar skema dan unit.
+ */
+export async function bacaFileImport(files: File[]): Promise<HasilBaca> {
+    const pengumpul = new PengumpulData();
+
+    await bacaSemuaSheet(
+        files,
+        (file, sheet, baris, barisAwal) => pengumpul.bacaSheet(file, sheet, baris, barisAwal),
+        (masalah) => pengumpul.masalah.push(masalah),
+    );
 
     return pengumpul.selesai();
 }
 
 /**
- * Template satu sheet gabungan. Contoh baris kedua dan seterusnya mengosongkan kolom skema,
- * yang otomatis mengikuti skema di atasnya.
+ * Template satu sheet gabungan. Isinya placeholder yang harus diganti (import menolaknya bila
+ * tertinggal). Sel skema yang kosong otomatis mengikuti skema di atasnya.
  */
 export async function unduhTemplateImport() {
     const XLSX = await import('xlsx');
 
     const lembar = XLSX.utils.aoa_to_sheet([
-        ['Kode Skema', 'Nama Skema', 'Kode Unit', 'Judul Unit'],
-        ['SKM-JWD-001', 'Junior Web Developer', 'J.620100.001.01', 'Menganalisis Tools'],
-        ['', '', 'J.620100.002.01', 'Menganalisis Skalabilitas Perangkat Lunak'],
-        ['SKM-PRG-002', 'Pemrogram Junior', 'J.620100.016.01', 'Menulis Kode dengan Prinsip Sesuai Guidelines dan Best Practices'],
+        ['kode_skema', 'nama_skema', 'kode_unit', 'judul_unit'],
+        ['<kode skema 1>', '<nama skema 1>', '<kode unit 1>', '<judul unit 1>'],
+        ['', '', '<kode unit 2>', '<judul unit 2>'],
+        ['<kode skema 2>', '<nama skema 2>', '<kode unit 3>', '<judul unit 3>'],
     ]);
-    lembar['!cols'] = [{ wch: 16 }, { wch: 32 }, { wch: 18 }, { wch: 60 }];
+    lembar['!cols'] = [{ wch: 18 }, { wch: 32 }, { wch: 18 }, { wch: 60 }];
 
     const buku = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(buku, lembar, 'Skema dan Unit');

@@ -1,4 +1,5 @@
 import ConfirmDeleteDialog from '@/components/master/confirm-delete-dialog';
+import ImportElemenDialog from '@/components/master/import-elemen-dialog';
 import ImportSkemaDialog from '@/components/master/import-skema-dialog';
 import SkemaDetailDialog from '@/components/master/skema-detail-dialog';
 import StatCard from '@/components/master/stat-card';
@@ -11,7 +12,7 @@ import { useRole } from '@/hooks/use-role';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginated, type SkemaSertifikasi, type UnitKompetensi } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { BadgeCheck, Eye, FileStack, FileUp, LayoutList, ListPlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { BadgeCheck, Eye, FileQuestion, FileStack, FileUp, LayoutList, ListPlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -55,6 +56,7 @@ export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexPr
     const [deleteTarget, setDeleteTarget] = useState<SkemaSertifikasi | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
+    const [importElemenOpen, setImportElemenOpen] = useState(false);
 
     const findSkema = (id: number | undefined) => skema.data.find((item) => item.id_skema === id) ?? null;
     const detailSkema = findSkema(detailId ?? undefined);
@@ -109,10 +111,15 @@ export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexPr
                     </div>
 
                     {isAdmin && (
-                        <div className="flex shrink-0 gap-2">
+                        <div className="flex shrink-0 flex-wrap gap-2">
                             <Button variant="outline" onClick={() => setImportOpen(true)}>
                                 <FileUp />
-                                Import Data
+                                Import Skema & Unit
+                            </Button>
+
+                            <Button variant="outline" onClick={() => setImportElemenOpen(true)}>
+                                <FileQuestion />
+                                Import Soal APL-02
                             </Button>
 
                             <Button asChild>
@@ -266,6 +273,7 @@ export default function SkemaSertifikasiIndex({ skema, filters, stats }: IndexPr
             {isAdmin && (
                 <>
                     <ImportSkemaDialog open={importOpen} onOpenChange={setImportOpen} />
+                    <ImportElemenDialog open={importElemenOpen} onOpenChange={setImportElemenOpen} />
 
                     <UnitKompetensiDialog
                         open={unitDialog !== null}
