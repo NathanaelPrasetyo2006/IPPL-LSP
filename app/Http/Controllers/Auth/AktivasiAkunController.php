@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Enums\TujuanOtp;
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AkunUji;
 use App\Support\KodeVerifikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,6 +82,8 @@ class AktivasiAkunController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+
+        AkunUji::masukSebagai($request, $user, UserRole::Asesi);
 
         return to_route('dashboard')->with('success', 'Akun Anda aktif kembali. Data dan riwayat permohonan Anda tetap tersimpan.');
     }

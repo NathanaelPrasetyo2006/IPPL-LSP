@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureAkunAktif;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\TerapkanPeranAkunUji;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']);
 
         $middleware->web(append: [
+            TerapkanPeranAkunUji::class,
             EnsureAkunAktif::class,
             EnsurePasswordIsChanged::class,
             HandleInertiaRequests::class,

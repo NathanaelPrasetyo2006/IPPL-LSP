@@ -47,6 +47,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user()
                     ? [...$request->user()->toArray(), 'name' => $request->user()->namaTampilan()]
                     : null,
+                'akun_uji' => (bool) $request->user()?->isAkunUji(),
             ],
             // Closure supaya query hanya jalan bila ada pengguna login dan props ini diminta.
             'notifikasi' => fn () => $request->user() ? [

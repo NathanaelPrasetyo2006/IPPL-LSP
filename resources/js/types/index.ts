@@ -2,6 +2,8 @@ import { LucideIcon } from 'lucide-react';
 
 export interface Auth {
     user: User;
+    /** Akun khusus testing yang bisa berpindah peran. */
+    akun_uji: boolean;
 }
 
 export interface BreadcrumbItem {

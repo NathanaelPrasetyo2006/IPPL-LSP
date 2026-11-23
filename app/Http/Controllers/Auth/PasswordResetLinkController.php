@@ -44,7 +44,7 @@ class PasswordResetLinkController extends Controller
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $request->validate(['email' => ['required', 'email']]);
 
-        $user = User::query()->where('email', $request->input('email'))->where('role', $role)->first();
+        $user = User::query()->where('email', $request->input('email'))->untukPortal($role)->first();
 
         if (! $user) {
             throw ValidationException::withMessages(['email' => "Email tidak terdaftar sebagai {$role->label()}."]);

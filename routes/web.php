@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\PeranAkunUjiController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -14,6 +15,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');
     })->name('dashboard');
+
+    Route::post('akun-uji/peran/{role}', PeranAkunUjiController::class)->name('akun-uji.peran');
 });
 
 require __DIR__.'/master.php';

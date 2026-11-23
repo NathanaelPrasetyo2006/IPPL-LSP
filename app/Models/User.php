@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Enums\TujuanOtp;
 use App\Enums\UserRole;
 use App\Models\Concerns\PunyaKodeUrl;
+use App\Support\AkunUji;
 use App\Support\KodeVerifikasi;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -105,6 +107,40 @@ class User extends Authenticatable implements MustVerifyEmail
     public function dikunciAdmin(): bool
     {
         return $this->isNonaktif() && $this->dinonaktifkan_oleh !== null;
+    }
+
+    /**
+     * Akun khusus testing yang boleh berpindah peran; lihat AkunUji.
+     */
+    public function isAkunUji(): bool
+    {
+        $email = AkunUji::email();
+
+        return $email !== null && mb_strtolower($this->email) === $email;
+    }
+
+    /**
+     * Pakai peran lain selama request ini saja. Atribut asli ikut disamakan supaya
+     * save() berikutnya tidak menulis peran sementara ini ke database.
+     */
+    public function pakaiPeran(UserRole $role): void
+    {
+        $this->setAttribute('role', $role);
+        $this->syncOriginalAttribute('role');
+    }
+
+    /**
+     * Akun yang boleh masuk lewat portal suatu peran: pemilik peran itu dan akun uji.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeUntukPortal(Builder $query, UserRole $role): void
+    {
+        $email = AkunUji::email();
+
+        $query->where(fn (Builder $query) => $query
+            ->where('role', $role)
+            ->when($email, fn (Builder $query) => $query->orWhere('email', $email)));
     }
 
     /**

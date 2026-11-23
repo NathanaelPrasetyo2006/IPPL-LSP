@@ -49,7 +49,7 @@ class LoginRequest extends FormRequest
         // Akun nonaktif ditangani terpisah lewat akunNonaktif().
         $credentials = [
             ...$this->only('email', 'password'),
-            'role' => $role->value,
+            fn ($query) => $query->untukPortal($role),
             fn ($query) => $query->whereNull('nonaktif_pada'),
         ];
 
@@ -82,7 +82,7 @@ class LoginRequest extends FormRequest
 
         $user = User::query()
             ->where('email', $this->string('email')->lower()->toString())
-            ->where('role', $role)
+            ->untukPortal($role)
             ->whereNotNull('nonaktif_pada')
             ->first();
 
@@ -105,7 +105,7 @@ class LoginRequest extends FormRequest
 
         $user = User::query()
             ->where('email', $this->string('email')->lower()->toString())
-            ->where('role', $role)
+            ->untukPortal($role)
             ->whereNull('email_verified_at')
             ->whereNull('nonaktif_pada')
             ->first();

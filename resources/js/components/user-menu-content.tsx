@@ -1,16 +1,23 @@
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
-import { type User } from '@/types';
-import { Link } from '@inertiajs/react';
-import { LogOut, Settings } from 'lucide-react';
+import { type SharedData, type User, type UserRole } from '@/types';
+import { Link, usePage } from '@inertiajs/react';
+import { Check, GraduationCap, LogOut, type LucideIcon, Settings, ShieldCheck, UserCheck } from 'lucide-react';
 
 interface UserMenuContentProps {
     user: User;
 }
 
+const PERAN_UJI: { role: UserRole; label: string; icon: LucideIcon }[] = [
+    { role: 'admin', label: 'Admin LSP', icon: ShieldCheck },
+    { role: 'asesor', label: 'Asesor', icon: UserCheck },
+    { role: 'asesi', label: 'Asesi', icon: GraduationCap },
+];
+
 export function UserMenuContent({ user }: UserMenuContentProps) {
     const cleanup = useMobileNavigation();
+    const { auth } = usePage<SharedData>().props;
 
     return (
         <>
@@ -20,6 +27,29 @@ export function UserMenuContent({ user }: UserMenuContentProps) {
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {auth.akun_uji && (
+                <>
+                    <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">Ganti peran (akun uji)</DropdownMenuLabel>
+                    <DropdownMenuGroup>
+                        {PERAN_UJI.map(({ role, label, icon: Icon }) => (
+                            <DropdownMenuItem key={role} asChild disabled={user.role === role}>
+                                <Link
+                                    className="flex w-full items-center"
+                                    method="post"
+                                    href={route('akun-uji.peran', role)}
+                                    as="button"
+                                    onClick={cleanup}
+                                >
+                                    <Icon className="mr-2" />
+                                    {label}
+                                    {user.role === role && <Check className="ml-auto" />}
+                                </Link>
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                </>
+            )}
             <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
                     <Link className="block w-full" href={route('profile.edit')} as="button" prefetch onClick={cleanup}>

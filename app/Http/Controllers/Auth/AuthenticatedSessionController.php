@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Support\AkunUji;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -69,6 +70,8 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate($role);
 
         $request->session()->regenerate();
+
+        AkunUji::masukSebagai($request, $request->user(), $role);
 
         return redirect($this->tujuanSetelahMasuk($request));
     }
