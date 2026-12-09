@@ -52,24 +52,36 @@ class PenugasanController extends Controller
     {
         $this->pastikanPemilik($request, $penugasan);
 
-        $penugasan->load(['jadwal', 'peserta.permohonan.dataDiri', 'peserta.permohonan.kartuPeserta']);
+        $penugasan->load(['jadwal', 'peserta.permohonan.dataDiri', 'peserta.permohonan.kartuPeserta', 'peserta.permohonan.asesmenMandiri']);
+        $definitif = $penugasan->isDiterima() && $penugasan->jadwal->isDefinitif();
 
         return Inertia::render('asesor/penugasan/show', [
             'penugasan' => [
                 ...JadwalPresenter::penugasan($penugasan),
                 'jadwal' => JadwalPresenter::jadwal($penugasan->jadwal),
                 'bisa_direspons' => $this->alasanTidakBisaRespons($penugasan) === null,
+                'nama_kelompok' => $penugasan->namaKelompok(),
+                'ruang' => $penugasan->ruang(),
+                // Halaman pelaksanaan (presensi) terbuka setelah jadwal ditetapkan.
+                'bisa_pelaksanaan' => $definitif,
             ],
             // Daftar peserta baru final setelah jadwal ditetapkan; sebelumnya masih bisa berubah.
             'peserta' => $penugasan->isDiterima()
                 ? $penugasan->peserta
-                    ->sortBy(fn (PesertaJadwal $p) => $p->permohonan->dataDiri->nama_lengkap)
+                    ->each(fn (PesertaJadwal $p) => $p->setRelation('jadwal', $penugasan->jadwal))
+                    ->sortBy(fn (PesertaJadwal $p) => [$p->nomor_urut ?? PHP_INT_MAX, $p->permohonan->dataDiri->nama_lengkap])
                     ->map(fn (PesertaJadwal $p) => [
                         'nomor' => $p->permohonan->nomor,
                         'ulid' => $p->permohonan->ulid,
                         'nama' => $p->permohonan->dataDiri->nama_lengkap,
                         'kode_asesi' => $p->permohonan->dataDiri->kode_asesi,
                         'kartu' => $p->permohonan->kartuPeserta?->nomor,
+                        'nomor_urut' => $p->nomor_urut,
+                        // Kehadiran dan APL-02 peserta baru relevan setelah jadwal ditetapkan.
+                        'kehadiran' => $definitif ? $p->kehadiran() : null,
+                        'apl02_url' => $definitif && $p->permohonan->asesmenMandiri?->sudahDiajukan()
+                            ? route('asesor.peserta.apl-02', $p->permohonan)
+                            : null,
                     ])
                     ->values()
                 : [],

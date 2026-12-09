@@ -52,6 +52,25 @@ class KartuPeserta extends Model
     }
 
     /**
+     * Cari kartu dari hasil pindaian di TUK. Menerima isi QR (alamat halaman verifikasi, dari domain
+     * mana pun), kode verifikasinya saja (pemindai genggam), atau nomor kartu yang diketik, mis. EID-2026-00001.
+     */
+    public static function cariDariPindaian(string $masukan): ?self
+    {
+        $masukan = trim($masukan);
+
+        if (preg_match('#/kartu-peserta/([a-z0-9]{32})(?:[/?\#]|$)#i', $masukan, $cocok) || preg_match('/^([a-z0-9]{32})$/i', $masukan, $cocok)) {
+            return self::query()->where('kode_verifikasi', Str::lower($cocok[1]))->first();
+        }
+
+        if (preg_match('/^EID-\d{4}-\d{5,}$/i', $masukan)) {
+            return self::query()->where('nomor', Str::upper($masukan))->first();
+        }
+
+        return null;
+    }
+
+    /**
      * @return BelongsTo<PermohonanSertifikasi, $this>
      */
     public function permohonan(): BelongsTo
@@ -72,10 +91,21 @@ class KartuPeserta extends Model
      */
     public function berlaku(): bool
     {
+        return $this->alasanTidakBerlaku() === null;
+    }
+
+    /**
+     * Alasan kartu tidak berlaku dalam kalimat untuk petugas TUK, atau null bila berlaku.
+     */
+    public function alasanTidakBerlaku(): ?string
+    {
         $permohonan = $this->permohonan;
 
-        return $permohonan?->status === StatusPermohonan::Diterima
-            && $permohonan->dataDiri?->user?->dinonaktifkan_oleh === null;
+        return match (true) {
+            $permohonan?->status !== StatusPermohonan::Diterima => 'Permohonan sertifikasi pemilik kartu tidak lagi berstatus diterima.',
+            $permohonan->dataDiri?->user?->dinonaktifkan_oleh !== null => 'Akun pemilik kartu sedang dinonaktifkan admin LSP.',
+            default => null,
+        };
     }
 
     /**

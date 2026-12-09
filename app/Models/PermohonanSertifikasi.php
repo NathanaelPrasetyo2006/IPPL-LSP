@@ -195,6 +195,24 @@ class PermohonanSertifikasi extends Model
     }
 
     /**
+     * Asesor ini menilai peserta tersebut: penugasannya diterima dan jadwalnya sudah ditetapkan.
+     * Dipakai untuk membuka akses asesor ke data asesmen pesertanya (APL-02, pas foto, dokumen).
+     */
+    public function dinilaiOleh(?Asesor $asesor): bool
+    {
+        if ($asesor === null) {
+            return false;
+        }
+
+        $peserta = $this->pesertaJadwal()->with(['jadwal', 'penugasan'])->first();
+
+        return $peserta !== null
+            && $peserta->jadwal->isDefinitif()
+            && $peserta->penugasan->isDiterima()
+            && $peserta->penugasan->id_asesor === $asesor->id_asesor;
+    }
+
+    /**
      * Peserta yang lolos APL-01 boleh membuka formulir asesmen mandiri.
      */
     public function bisaIsiApl02(): bool

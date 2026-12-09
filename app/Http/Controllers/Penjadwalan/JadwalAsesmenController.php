@@ -271,6 +271,9 @@ class JadwalAsesmenController extends Controller
         $peserta = DB::transaction(function () use ($jadwal) {
             $jadwal->update(['status' => StatusJadwal::Definitif, 'ditetapkan_pada' => now()]);
 
+            // Peserta setiap asesor menjadi satu kelompok bernomor, dengan nomor urut peserta.
+            $jadwal->alokasikanKelompok();
+
             $peserta = $jadwal->peserta()->with(['penugasan.asesor', 'permohonan.dataDiri.user', 'permohonan.skema'])->get();
 
             // Kepala formulir APL-02 peserta ikut terisi asesor dan tanggal asesmennya.

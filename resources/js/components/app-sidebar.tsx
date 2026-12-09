@@ -3,7 +3,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem, type SharedData, type UserRole } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { CalendarClock, ClipboardCheck, Database, FileSignature, IdCard, LayoutGrid, Send } from 'lucide-react';
+import { CalendarClock, ClipboardCheck, Database, FileSignature, IdCard, LayoutGrid, ScanQrCode, Send } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -60,6 +60,12 @@ const mainNavItems: NavItem[] = [
         url: '/penjadwalan/jadwal',
         icon: CalendarClock,
         roles: ['admin'],
+    },
+    {
+        title: 'Pelaksanaan Asesmen',
+        url: '/pelaksanaan',
+        icon: ScanQrCode,
+        roles: ['admin', 'asesor'],
     },
     {
         title: 'Penugasan',

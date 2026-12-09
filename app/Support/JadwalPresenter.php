@@ -54,6 +54,8 @@ class JadwalPresenter
             'direspons_pada' => $p->direspons_pada?->locale('id')->translatedFormat('d M Y H:i'),
             'nomor_surat_tugas' => $p->nomor_surat_tugas,
             'surat_tugas_berlaku' => $p->suratTugasBerlaku(),
+            'nomor_kelompok' => $p->nomor_kelompok,
+            'ruang_kelompok' => $p->ruang_kelompok,
             'asesor' => [
                 'id_asesor' => $p->asesor->id_asesor,
                 'nama' => $p->asesor->nama,
@@ -77,11 +79,22 @@ class JadwalPresenter
             return null;
         }
 
-        $asesor = $peserta->penugasan->asesor;
+        $penugasan = $peserta->penugasan->setRelation('jadwal', $peserta->jadwal);
+        $asesor = $penugasan->asesor;
 
         return [
             ...self::jadwal($peserta->jadwal),
             'asesor' => ['nama' => $asesor->nama, 'no_reg' => $asesor->no_reg],
+            'kelompok' => $penugasan->nomor_kelompok ? [
+                'nama' => $penugasan->namaKelompok(),
+                'nomor_urut' => $peserta->nomor_urut,
+                'ruang' => $penugasan->ruang(),
+            ] : null,
+            'kehadiran' => [
+                'status' => $peserta->kehadiran(),
+                'jam' => $peserta->jamPresensi(),
+                'metode' => $peserta->metode_presensi?->label(),
+            ],
         ];
     }
 }

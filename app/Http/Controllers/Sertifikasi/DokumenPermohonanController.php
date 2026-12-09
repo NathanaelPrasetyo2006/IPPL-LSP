@@ -11,7 +11,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Buka dokumen APL-01 dari disk privat. Hanya admin LSP dan pemilik permohonan yang boleh.
+ * Buka dokumen APL-01 dari disk privat. Hanya admin LSP, pemilik permohonan, dan asesor yang menilai
+ * peserta tersebut (setelah jadwalnya ditetapkan, mis. untuk mencocokkan pas foto saat presensi).
  */
 class DokumenPermohonanController extends Controller
 {
@@ -20,7 +21,9 @@ class DokumenPermohonanController extends Controller
         $user = $request->user();
 
         abort_unless(
-            $user->role === UserRole::Admin || $permohonan->dataDiri?->id_user === $user->id_user,
+            $user->role === UserRole::Admin
+                || $permohonan->dataDiri?->id_user === $user->id_user
+                || ($user->role === UserRole::Asesor && $permohonan->dinilaiOleh($user->asesor)),
             403,
         );
 

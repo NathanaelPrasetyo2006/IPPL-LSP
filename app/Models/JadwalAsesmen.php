@@ -183,6 +183,58 @@ class JadwalAsesmen extends Model
     }
 
     /**
+     * Alokasi kelompok saat jadwal ditetapkan: peserta setiap asesor menjadi satu kelompok, dinomori
+     * menurut nama asesor, dan peserta di dalamnya diberi nomor urut menurut nama. Hanya mengisi yang
+     * belum bernomor, jadi aman dipanggil ulang (mis. untuk jadwal yang ditetapkan sebelum fitur ini ada).
+     */
+    public function alokasikanKelompok(): void
+    {
+        $penugasan = $this->penugasan()
+            ->where('status', StatusPenugasan::Diterima)
+            ->whereHas('peserta')
+            ->with(['asesor', 'peserta.permohonan.dataDiri'])
+            ->get()
+            ->sortBy(fn (PenugasanAsesor $p) => [$p->nomor_kelompok ?? PHP_INT_MAX, mb_strtolower($p->asesor->nama), $p->id_penugasan])
+            ->values();
+
+        $nomorKelompok = (int) $penugasan->max('nomor_kelompok');
+
+        foreach ($penugasan as $p) {
+            if ($p->nomor_kelompok === null) {
+                $p->forceFill(['nomor_kelompok' => ++$nomorKelompok])->save();
+            }
+
+            $nomorUrut = (int) $p->peserta->max('nomor_urut');
+
+            $belumBernomor = $p->peserta
+                ->whereNull('nomor_urut')
+                ->sortBy(fn (PesertaJadwal $peserta) => [mb_strtolower($peserta->permohonan->dataDiri->nama_lengkap), $peserta->id_peserta_jadwal]);
+
+            foreach ($belumBernomor as $peserta) {
+                $peserta->forceFill(['nomor_urut' => ++$nomorUrut])->save();
+            }
+        }
+    }
+
+    /**
+     * Presensi hanya bisa dicatat pada hari pelaksanaan jadwal yang sudah ditetapkan; null bila dibuka.
+     */
+    public function alasanPresensiDitutup(): ?string
+    {
+        return match (true) {
+            ! $this->isDefinitif() => 'Jadwal belum ditetapkan.',
+            $this->tanggal->gt(today()) => "Presensi baru dibuka pada hari pelaksanaan, {$this->tanggalLengkap()}.",
+            $this->tanggal->lt(today()) => 'Hari pelaksanaan sudah lewat; presensi sudah ditutup.',
+            default => null,
+        };
+    }
+
+    public function presensiDibuka(): bool
+    {
+        return $this->alasanPresensiDitutup() === null;
+    }
+
+    /**
      * Mis. "Senin, 16 November 2026". Selalu berbahasa Indonesia, terlepas dari APP_LOCALE.
      */
     public function tanggalLengkap(): string

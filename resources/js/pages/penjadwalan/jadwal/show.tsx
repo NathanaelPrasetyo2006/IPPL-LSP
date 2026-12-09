@@ -19,6 +19,7 @@ import {
     LoaderCircle,
     MapPin,
     Pencil,
+    ScanQrCode,
     Search,
     Send,
     Shuffle,
@@ -269,6 +270,15 @@ export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, 
                             </Link>
                         </Button>
 
+                        {!draf && (
+                            <Button asChild>
+                                <Link href={route('pelaksanaan.show', jadwal.ulid)}>
+                                    <ScanQrCode />
+                                    Pelaksanaan & presensi
+                                </Link>
+                            </Button>
+                        )}
+
                         {draf && (
                             <>
                                 <Button variant="outline" asChild>
@@ -401,6 +411,12 @@ export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, 
                                     <TableCell className="pl-5">
                                         <span className="block font-medium">{p.asesor.nama}</span>
                                         <span className="text-muted-foreground block text-xs">{p.asesor.no_reg}</span>
+                                        {p.nomor_kelompok && (
+                                            <span className="mt-0.5 block text-xs font-medium text-sky-700 dark:text-sky-400">
+                                                Kelompok {p.nomor_kelompok}
+                                                {p.ruang_kelompok && ` · ${p.ruang_kelompok}`}
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         <StatusPenugasanBadge status={p.status} />

@@ -13,8 +13,10 @@ import { ArrowLeft, CircleCheck, Clock, IdCard, LoaderCircle, Save, Send, Triang
 import { useState } from 'react';
 
 interface Apl02Props extends Apl02Formulir {
-    /** asesi: pemilik permohonan; admin: melihat APL-02 yang sudah dikirim. */
-    mode: 'asesi' | 'admin';
+    /** asesi: pemilik permohonan; admin & asesor (yang menilai peserta ini): melihat APL-02 yang sudah dikirim. */
+    mode: 'asesi' | 'admin' | 'asesor';
+    /** Khusus mode asesor: kembali ke halaman penugasannya. */
+    kembaliKe?: string;
     bisaUbah: boolean;
     maksBukti: number;
 }
@@ -171,7 +173,8 @@ function ElemenRow({ elemen, jawaban, asesor, bisaUbah, maksBukti, error, errorB
 }
 
 export default function Apl02(props: Apl02Props) {
-    const { permohonan, kepala, unit, jawaban, status, diajukan_pada, rekomendasi, kartu, unit_belum_siap, mode, bisaUbah, maksBukti } = props;
+    const { permohonan, kepala, unit, jawaban, status, diajukan_pada, rekomendasi, kartu, unit_belum_siap, mode, bisaUbah, maksBukti, kembaliKe } =
+        props;
 
     const semuaElemen = unit.flatMap((u) => u.elemen);
 
@@ -199,19 +202,30 @@ export default function Apl02(props: Apl02Props) {
     };
 
     const breadcrumbs: BreadcrumbItem[] =
-        mode === 'admin'
+        mode === 'asesor'
             ? [
-                  { title: 'Verifikasi APL-01', href: '/pendaftaran/verifikasi' },
-                  { title: permohonan.nomor, href: route('pendaftaran.verifikasi.show', permohonan.ulid) },
-                  { title: 'APL-02', href: '#' },
+                  { title: 'Penugasan', href: '/asesor/penugasan' },
+                  { title: 'Peserta', href: kembaliKe ?? '/asesor/penugasan' },
+                  { title: `APL-02 ${kepala.peserta}`, href: '#' },
               ]
-            : [
-                  { title: 'Pendaftaran Sertifikasi', href: '/sertifikasi' },
-                  { title: permohonan.nomor, href: route('sertifikasi.show', permohonan.ulid) },
-                  { title: 'Asesmen Mandiri', href: '#' },
-              ];
+            : mode === 'admin'
+              ? [
+                    { title: 'Verifikasi APL-01', href: '/pendaftaran/verifikasi' },
+                    { title: permohonan.nomor, href: route('pendaftaran.verifikasi.show', permohonan.ulid) },
+                    { title: 'APL-02', href: '#' },
+                ]
+              : [
+                    { title: 'Pendaftaran Sertifikasi', href: '/sertifikasi' },
+                    { title: permohonan.nomor, href: route('sertifikasi.show', permohonan.ulid) },
+                    { title: 'Asesmen Mandiri', href: '#' },
+                ];
 
-    const kembali = mode === 'admin' ? route('pendaftaran.verifikasi.show', permohonan.ulid) : route('sertifikasi.show', permohonan.ulid);
+    const kembali =
+        mode === 'asesor'
+            ? (kembaliKe ?? route('asesor.penugasan.index'))
+            : mode === 'admin'
+              ? route('pendaftaran.verifikasi.show', permohonan.ulid)
+              : route('sertifikasi.show', permohonan.ulid);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

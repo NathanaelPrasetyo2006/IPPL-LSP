@@ -1,19 +1,35 @@
 import InputError from '@/components/input-error';
-import { StatusJadwalBadge, StatusPenugasanBadge } from '@/components/pendaftaran/status-badge';
+import { KehadiranBadge, StatusJadwalBadge, StatusPenugasanBadge } from '@/components/pendaftaran/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type JadwalRingkas, type PenugasanRingkas } from '@/types';
+import { type BreadcrumbItem, type JadwalRingkas, type Kehadiran, type PenugasanRingkas } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, CircleCheck, CircleX, FileText, LoaderCircle, MapPin } from 'lucide-react';
+import { ArrowLeft, CircleCheck, CircleX, FileText, LoaderCircle, MapPin, ScanQrCode } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 interface ShowProps {
-    penugasan: PenugasanRingkas & { jadwal: JadwalRingkas; bisa_direspons: boolean };
-    peserta: { nomor: string; ulid: string; nama: string; kode_asesi: string; kartu: string | null }[];
+    penugasan: PenugasanRingkas & {
+        jadwal: JadwalRingkas;
+        bisa_direspons: boolean;
+        nama_kelompok: string | null;
+        ruang: string | null;
+        bisa_pelaksanaan: boolean;
+    };
+    peserta: {
+        nomor: string;
+        ulid: string;
+        nama: string;
+        kode_asesi: string;
+        kartu: string | null;
+        nomor_urut: number | null;
+        /** Terisi setelah jadwal ditetapkan. */
+        kehadiran: Kehadiran | null;
+        apl02_url: string | null;
+    }[];
 }
 
 const MAKS_ALASAN = 500;
@@ -86,8 +102,17 @@ export default function ShowPenugasan({ penugasan, peserta }: ShowProps) {
                             </Link>
                         </Button>
 
-                        {penugasan.surat_tugas_berlaku && (
+                        {penugasan.bisa_pelaksanaan && (
                             <Button asChild>
+                                <Link href={route('pelaksanaan.show', jadwal.ulid)}>
+                                    <ScanQrCode />
+                                    Pelaksanaan & presensi
+                                </Link>
+                            </Button>
+                        )}
+
+                        {penugasan.surat_tugas_berlaku && (
+                            <Button variant={penugasan.bisa_pelaksanaan ? 'outline' : 'default'} asChild>
                                 <Link href={route('surat-tugas.show', penugasan.ulid)}>
                                     <FileText />
                                     Surat Tugas
@@ -145,7 +170,8 @@ export default function ShowPenugasan({ penugasan, peserta }: ShowProps) {
                             {jadwal.skema.judul}
                             <span className="text-muted-foreground block font-mono text-xs font-normal">{jadwal.skema.nomor}</span>
                         </Info>
-                        <Info label="Ruang">{jadwal.ruang || '-'}</Info>
+                        <Info label="Ruang">{penugasan.ruang || jadwal.ruang || '-'}</Info>
+                        {penugasan.nama_kelompok && <Info label="Kelompok">{penugasan.nama_kelompok}</Info>}
                         <div className="sm:col-span-2">
                             <Info label="Lokasi TUK">
                                 <span className="flex items-start gap-1.5">
@@ -176,16 +202,18 @@ export default function ShowPenugasan({ penugasan, peserta }: ShowProps) {
                         <Table>
                             <TableHeader className="bg-muted/50">
                                 <TableRow className="hover:bg-transparent">
-                                    <TableHead className="pl-5">Nama peserta</TableHead>
+                                    <TableHead className="w-14 pl-5">No.</TableHead>
+                                    <TableHead>Nama peserta</TableHead>
                                     <TableHead>Kode asesi</TableHead>
-                                    <TableHead>No. permohonan</TableHead>
-                                    <TableHead className="pr-5">E-ID Card</TableHead>
+                                    <TableHead>E-ID Card</TableHead>
+                                    <TableHead>Kehadiran</TableHead>
+                                    <TableHead className="pr-5 text-right">APL-02</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {peserta.length === 0 && (
                                     <TableRow className="hover:bg-transparent">
-                                        <TableCell colSpan={4} className="text-muted-foreground py-10 text-center">
+                                        <TableCell colSpan={6} className="text-muted-foreground py-10 text-center">
                                             Admin LSP belum menempatkan peserta untuk Anda.
                                         </TableCell>
                                     </TableRow>
@@ -193,10 +221,28 @@ export default function ShowPenugasan({ penugasan, peserta }: ShowProps) {
 
                                 {peserta.map((p) => (
                                     <TableRow key={p.ulid}>
-                                        <TableCell className="pl-5 font-medium">{p.nama}</TableCell>
+                                        <TableCell className="pl-5 font-mono text-sm tabular-nums">
+                                            {p.nomor_urut ? String(p.nomor_urut).padStart(2, '0') : '-'}
+                                        </TableCell>
+                                        <TableCell className="font-medium">
+                                            {p.nama}
+                                            <span className="text-muted-foreground block font-mono text-xs font-normal">{p.nomor}</span>
+                                        </TableCell>
                                         <TableCell className="font-mono text-xs">{p.kode_asesi}</TableCell>
-                                        <TableCell className="font-mono text-xs">{p.nomor}</TableCell>
-                                        <TableCell className="pr-5 font-mono text-xs">{p.kartu ?? '-'}</TableCell>
+                                        <TableCell className="font-mono text-xs">{p.kartu ?? '-'}</TableCell>
+                                        <TableCell>{p.kehadiran ? <KehadiranBadge status={p.kehadiran} /> : '-'}</TableCell>
+                                        <TableCell className="pr-5 text-right">
+                                            {p.apl02_url ? (
+                                                <Button variant="ghost" size="sm" asChild>
+                                                    <Link href={p.apl02_url}>
+                                                        <FileText />
+                                                        Lihat
+                                                    </Link>
+                                                </Button>
+                                            ) : (
+                                                <span className="text-muted-foreground text-xs">-</span>
+                                            )}
+                                        </TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

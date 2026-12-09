@@ -27,8 +27,12 @@ class JadwalAsesmenDefinitif extends NotifikasiAplikasi
             ->line("**Waktu:** {$j->waktu()}")
             ->line("**TUK:** {$j->tuk->nama}, {$j->tuk->alamatLengkap()}");
 
-        if ($j->ruang) {
-            $mail->line("**Ruang:** {$j->ruang}");
+        if ($ruang = $this->peserta->penugasan->ruang()) {
+            $mail->line("**Ruang:** {$ruang}");
+        }
+
+        if ($kelompok = $this->kelompok()) {
+            $mail->line("**Kelompok:** {$kelompok}");
         }
 
         $mail->line("**Asesor:** {$asesor->nama} (No. Reg. {$asesor->no_reg})");
@@ -38,7 +42,7 @@ class JadwalAsesmenDefinitif extends NotifikasiAplikasi
         }
 
         return $mail
-            ->line('Bawa E-ID Card peserta (cetak atau di ponsel) dan kartu identitas asli. Datang paling lambat 30 menit sebelum asesmen dimulai.')
+            ->line('Bawa E-ID Card peserta (cetak atau di ponsel) dan kartu identitas asli. QR pada E-ID Card dipindai petugas sebagai presensi. Datang paling lambat 30 menit sebelum asesmen dimulai.')
             ->action('Lihat Jadwal', route('sertifikasi.show', $p))
             ->salutation('Salam, Admin LSP');
     }
@@ -50,13 +54,28 @@ class JadwalAsesmenDefinitif extends NotifikasiAplikasi
     {
         $j = $this->peserta->jadwal;
         $p = $this->peserta->permohonan;
-        $ruang = $j->ruang ? ", ruang {$j->ruang}" : '';
+        $ruang = ($r = $this->peserta->penugasan->ruang()) ? ", ruang {$r}" : '';
+        $kelompok = ($k = $this->kelompok()) ? " ({$k})" : '';
 
         return [
             'judul' => 'Jadwal uji kompetensi ditetapkan',
-            'pesan' => "Uji kompetensi skema {$p->skema->judul}: {$j->tanggalLengkap()}, {$j->waktu()} di {$j->tuk->nama}{$ruang}. Asesor: {$this->peserta->penugasan->asesor->nama}.",
+            'pesan' => "Uji kompetensi skema {$p->skema->judul}: {$j->tanggalLengkap()}, {$j->waktu()} di {$j->tuk->nama}{$ruang}. Asesor: {$this->peserta->penugasan->asesor->nama}{$kelompok}.",
             'url' => route('sertifikasi.show', $p, absolute: false),
             'tipe' => 'sukses',
         ];
+    }
+
+    /**
+     * Mis. "Kelompok 2, nomor peserta 03".
+     */
+    private function kelompok(): ?string
+    {
+        $nama = $this->peserta->penugasan->namaKelompok();
+
+        if ($nama === null) {
+            return null;
+        }
+
+        return $this->peserta->nomor_urut ? sprintf('%s, nomor peserta %02d', $nama, $this->peserta->nomor_urut) : $nama;
     }
 }

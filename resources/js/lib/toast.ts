@@ -73,7 +73,7 @@ function tampilkanErrorValidasi(errors: Record<string, string>): void {
 }
 
 /** Respons bukan halaman Inertia (403, 404, 419, 500, ...). */
-function pesanStatusHttp(status: number): string {
+export function pesanStatusHttp(status: number): string {
     if (status === 403) return 'Anda tidak memiliki akses untuk tindakan ini.';
     if (status === 404) return 'Data tidak ditemukan atau sudah dihapus. Muat ulang halaman lalu coba lagi.';
     if (status === 413) return 'Ukuran file yang diunggah terlalu besar.';

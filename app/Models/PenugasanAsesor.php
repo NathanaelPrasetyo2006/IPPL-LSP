@@ -112,6 +112,22 @@ class PenugasanAsesor extends Model
     }
 
     /**
+     * Mis. "Kelompok 2"; null selama jadwal belum ditetapkan.
+     */
+    public function namaKelompok(): ?string
+    {
+        return $this->nomor_kelompok ? "Kelompok {$this->nomor_kelompok}" : null;
+    }
+
+    /**
+     * Ruang tempat kelompok ini diuji; bila tidak diatur khusus, sama dengan ruang jadwal.
+     */
+    public function ruang(): ?string
+    {
+        return $this->ruang_kelompok ?? $this->jadwal?->ruang;
+    }
+
+    /**
      * Surat tugas hanya sah selama penugasannya masih diterima.
      */
     public function suratTugasBerlaku(): bool
@@ -128,6 +144,7 @@ class PenugasanAsesor extends Model
     {
         return [
             'status' => StatusPenugasan::class,
+            'nomor_kelompok' => 'integer',
             'dikirim_pada' => 'datetime',
             'direspons_pada' => 'datetime',
             'surat_tugas_terbit_pada' => 'datetime',

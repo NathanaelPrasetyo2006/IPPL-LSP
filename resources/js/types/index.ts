@@ -420,10 +420,70 @@ export interface PenugasanRingkas {
     direspons_pada: string | null;
     nomor_surat_tugas: string | null;
     surat_tugas_berlaku: boolean;
+    /** Nomor kelompok asesmen; terisi saat jadwal ditetapkan. */
+    nomor_kelompok: number | null;
+    /** Ruang khusus kelompok ini; null berarti mengikuti ruang jadwal. */
+    ruang_kelompok: string | null;
     asesor: { id_asesor: number; nama: string; no_reg: string; kode_asesor: string | null };
 }
 
 /** Jadwal definitif yang ditampilkan ke peserta, lengkap dengan asesornya. */
 export interface JadwalPeserta extends JadwalRingkas {
     asesor: { nama: string; no_reg: string };
+    kelompok: { nama: string; nomor_urut: number | null; ruang: string | null } | null;
+    kehadiran: { status: Kehadiran; jam: string | null; metode: string | null };
+}
+
+/** Kehadiran peserta pada hari pelaksanaan; yang belum dicatat sampai harinya lewat dianggap tidak hadir. */
+export type Kehadiran = 'hadir' | 'tidak_hadir' | 'belum';
+
+export type MetodePresensi = 'scan_qr' | 'manual';
+
+export interface RekapPresensi {
+    total: number;
+    hadir: number;
+    tidak_hadir: number;
+    belum: number;
+}
+
+/** Bentuk peserta dari PelaksanaanPresenter::peserta. */
+export interface PesertaPelaksanaan {
+    /** ULID permohonan; dipakai di URL presensi. */
+    ulid: string;
+    nomor_permohonan: string;
+    nama: string;
+    kode_asesi: string;
+    nomor_kartu: string | null;
+    alasan_kartu_tidak_berlaku: string | null;
+    foto_url: string | null;
+    id_penugasan: number;
+    kelompok: string | null;
+    nomor_urut: number | null;
+    ruang: string | null;
+    asesor: string;
+    kehadiran: Kehadiran;
+    jam_presensi: string | null;
+    metode_presensi: MetodePresensi | null;
+    pencatat: string | null;
+    keterangan_presensi: string | null;
+    apl02_url: string;
+}
+
+/** Bentuk kelompok dari PelaksanaanPresenter::kelompok. */
+export interface KelompokPelaksanaan {
+    id_penugasan: number;
+    ulid: string;
+    nomor: number | null;
+    nama: string | null;
+    ruang: string | null;
+    ruang_kelompok: string | null;
+    asesor: { nama: string; no_reg: string };
+    rekap: RekapPresensi;
+}
+
+/** Hasil validasi QR E-ID Card dari PresensiController::periksa. */
+export interface HasilPeriksaQr {
+    hasil: 'valid' | 'sudah_hadir' | 'kelompok_lain' | 'ditolak';
+    pesan: string;
+    peserta: (Partial<PesertaPelaksanaan> & { nama: string; nomor_kartu: string | null; kode_asesi: string }) | PesertaPelaksanaan | null;
 }

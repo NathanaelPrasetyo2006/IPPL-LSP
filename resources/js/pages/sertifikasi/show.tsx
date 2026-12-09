@@ -227,7 +227,7 @@ export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lo
                             <h2 className="font-semibold">Jadwal uji kompetensi</h2>
                             <p className="mt-1 text-sm opacity-90">
                                 Jadwal Anda sudah ditetapkan. Hadir paling lambat 30 menit sebelum mulai dengan membawa E-ID Card dan kartu identitas
-                                asli.
+                                asli; QR pada E-ID Card dipindai petugas sebagai presensi.
                             </p>
 
                             <dl className="mt-3 grid gap-3 rounded-lg bg-white/60 p-3 text-sm sm:grid-cols-2 dark:bg-black/20">
@@ -236,8 +236,24 @@ export default function ShowPermohonan({ permohonan, bisaPerbaiki, bisaBatal, lo
                                         ['Hari/tanggal', jadwal.tanggal],
                                         ['Waktu', jadwal.waktu],
                                         ['Tempat (TUK)', `${jadwal.tuk.nama} — ${jadwal.tuk.alamat}`],
-                                        ['Ruang', jadwal.ruang ?? '-'],
+                                        ['Ruang', jadwal.kelompok?.ruang ?? jadwal.ruang ?? '-'],
                                         ['Asesor', `${jadwal.asesor.nama} (No. Reg. ${jadwal.asesor.no_reg})`],
+                                        ...(jadwal.kelompok
+                                            ? [
+                                                  [
+                                                      'Kelompok',
+                                                      `${jadwal.kelompok.nama}${jadwal.kelompok.nomor_urut ? `, nomor peserta ${String(jadwal.kelompok.nomor_urut).padStart(2, '0')}` : ''}`,
+                                                  ],
+                                              ]
+                                            : []),
+                                        [
+                                            'Presensi',
+                                            jadwal.kehadiran.status === 'hadir'
+                                                ? `Hadir, tercatat pukul ${jadwal.kehadiran.jam}`
+                                                : jadwal.kehadiran.status === 'tidak_hadir'
+                                                  ? 'Tidak hadir'
+                                                  : 'Belum presensi — tunjukkan QR E-ID Card ke petugas saat tiba di TUK',
+                                        ],
                                         ...(jadwal.keterangan ? [['Catatan', jadwal.keterangan]] : []),
                                     ] as [string, string][]
                                 ).map(([label, nilai]) => (
