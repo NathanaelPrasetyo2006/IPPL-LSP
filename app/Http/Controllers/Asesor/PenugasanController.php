@@ -106,7 +106,10 @@ class PenugasanController extends Controller
             return back()->with('error', "Anda sudah menerima tugas lain pada waktu yang sama (skema {$bentrok->skema->judul}, {$bentrok->waktu()}). Tolak penawaran ini atau hubungi admin LSP.");
         }
 
-        $penugasan->terima();
+        if (! $penugasan->terima()) {
+            return back()->with('error', 'Penawaran ini baru saja ditarik admin atau jadwalnya sudah ditetapkan. Muat ulang halaman untuk melihat status terbaru.');
+        }
+
         $this->beriTahuAdmin($penugasan);
 
         return to_route('surat-tugas.show', $penugasan)
@@ -133,7 +136,10 @@ class PenugasanController extends Controller
             ],
         );
 
-        $penugasan->tolak(trim($data['alasan']));
+        if (! $penugasan->tolak(trim($data['alasan']))) {
+            return back()->with('error', 'Penawaran ini baru saja ditarik admin atau jadwalnya sudah ditetapkan. Muat ulang halaman untuk melihat status terbaru.');
+        }
+
         $this->beriTahuAdmin($penugasan);
 
         return to_route('asesor.penugasan.index')->with('success', 'Penolakan Anda sudah dikirim ke admin LSP.');

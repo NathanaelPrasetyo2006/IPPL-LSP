@@ -13,6 +13,7 @@ use App\Support\AsesmenMandiriPresenter;
 use App\Support\PermohonanPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -90,15 +91,32 @@ class VerifikasiPermohonanController extends Controller
     {
         $data = $request->validated();
 
-        $permohonan->update([
-            'status' => $data['keputusan'],
-            'catatan_verifikasi' => $data['catatan'] ?? null,
-            'cek_dokumen' => collect($data['cek_dokumen'] ?? [])->map(fn ($nilai) => (bool) $nilai)->all(),
-            'id_verifikator' => $request->user()->id_user,
-            'diverifikasi_pada' => now(),
-        ]);
+        // Status diperiksa ulang di dalam kunci baris: asesi bisa membatalkan, atau admin lain memutuskan,
+        // di antara validasi dan penyimpanan. Tanpa ini keputusan menimpa pembatalan tersebut.
+        $diputuskan = DB::transaction(function () use ($request, $permohonan, $data) {
+            $terkini = PermohonanSertifikasi::query()->lockForUpdate()->find($permohonan->id_permohonan);
 
-        $permohonan->catatStatus($permohonan->status, $data['catatan'] ?? null, $request->user());
+            if ($terkini?->status !== StatusPermohonan::Diajukan) {
+                return false;
+            }
+
+            $permohonan->update([
+                'status' => $data['keputusan'],
+                'catatan_verifikasi' => $data['catatan'] ?? null,
+                'cek_dokumen' => collect($data['cek_dokumen'] ?? [])->map(fn ($nilai) => (bool) $nilai)->all(),
+                'id_verifikator' => $request->user()->id_user,
+                'diverifikasi_pada' => now(),
+            ]);
+
+            $permohonan->catatStatus($permohonan->status, $data['catatan'] ?? null, $request->user());
+
+            return true;
+        });
+
+        if (! $diputuskan) {
+            return to_route('pendaftaran.verifikasi.show', $permohonan)
+                ->with('error', 'Permohonan ini baru saja dibatalkan asesi atau sudah diverifikasi admin lain. Keputusan Anda tidak disimpan.');
+        }
 
         $permohonan->load(['dataDiri.user', 'skema', 'periode']);
         $label = $permohonan->status->label();

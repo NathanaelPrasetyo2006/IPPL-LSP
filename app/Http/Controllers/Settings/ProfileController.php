@@ -12,6 +12,7 @@ use App\Support\KodeVerifikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -56,11 +57,18 @@ class ProfileController extends Controller
             return to_route('profile.edit')->with('status', 'Email tidak berubah.');
         }
 
-        $user->forceFill(['email_baru' => $data['email']])->save();
-
+        // Email baru hanya dicatat bila kodenya ikut terkirim ke alamat itu. Tanpa ini, mengganti alamat
+        // saat masih dalam jeda kirim ulang menyimpan alamat baru sementara kode yang berlaku adalah kode
+        // yang dikirim ke alamat sebelumnya, sehingga email bisa diganti ke alamat yang tidak dimiliki.
         try {
-            KodeVerifikasi::kirim($user, TujuanOtp::GantiEmail, $data['email']);
+            DB::transaction(function () use ($user, $data) {
+                $user->forceFill(['email_baru' => $data['email']])->save();
+
+                KodeVerifikasi::kirim($user, TujuanOtp::GantiEmail, $data['email']);
+            });
         } catch (ValidationException $e) {
+            $user->refresh();
+
             throw ValidationException::withMessages(['email' => $e->validator->errors()->first('kode')]);
         }
 

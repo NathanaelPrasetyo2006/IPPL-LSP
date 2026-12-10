@@ -111,8 +111,8 @@ class RegisteredUserController extends Controller
         event(new Registered($user));
 
         // Belum login: akun masuk ke sistem setelah kode verifikasi benar.
-        VerifikasiEmailController::mulai($request, $user);
+        $gagal = VerifikasiEmailController::mulai($request, $user);
 
-        return to_route('verifikasi-email.show');
+        return to_route('verifikasi-email.show')->with($gagal ? ['error' => $gagal] : []);
     }
 }

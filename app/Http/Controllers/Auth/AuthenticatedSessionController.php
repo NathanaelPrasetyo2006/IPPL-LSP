@@ -62,9 +62,11 @@ class AuthenticatedSessionController extends Controller
         }
 
         if ($belumVerifikasi = $request->akunBelumVerifikasi($role)) {
-            VerifikasiEmailController::mulai($request, $belumVerifikasi);
+            $gagal = VerifikasiEmailController::mulai($request, $belumVerifikasi);
 
-            return to_route('verifikasi-email.show')->with('status', 'Email Anda belum diverifikasi. Kode verifikasi sudah dikirim ke email Anda.');
+            return to_route('verifikasi-email.show')->with($gagal
+                ? ['error' => "Email Anda belum diverifikasi. {$gagal}"]
+                : ['status' => 'Email Anda belum diverifikasi. Kode verifikasi sudah dikirim ke email Anda.']);
         }
 
         $request->authenticate($role);

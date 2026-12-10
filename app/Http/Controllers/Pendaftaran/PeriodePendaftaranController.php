@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pendaftaran;
 use App\Enums\StatusPermohonan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pendaftaran\PeriodePendaftaranRequest;
+use App\Models\JadwalAsesmen;
 use App\Models\PeriodePendaftaran;
 use App\Models\PermohonanSertifikasi;
 use App\Models\SkemaSertifikasi;
@@ -277,6 +278,11 @@ class PeriodePendaftaranController extends Controller
     {
         if ($periode->permohonan()->exists()) {
             return back()->with('error', "Periode {$periode->nama} sudah memiliki pendaftar dan tidak dapat dihapus. Tutup periode bila tidak ingin menerima pendaftaran lagi.");
+        }
+
+        // Jadwal asesmen menyimpan id periode (foreign key); tanpa pemeriksaan ini penghapusan gagal dengan error database.
+        if (JadwalAsesmen::query()->where('id_periode', $periode->id_periode)->exists()) {
+            return back()->with('error', "Periode {$periode->nama} sudah memiliki jadwal asesmen. Hapus jadwalnya terlebih dahulu sebelum menghapus periode.");
         }
 
         $periode->delete();

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusJadwal;
 use App\Enums\StatusPenugasan;
 use App\Models\Concerns\PunyaKodeUrl;
 use Illuminate\Database\Eloquent\Model;
@@ -81,24 +82,65 @@ class PenugasanAsesor extends Model
 
     /**
      * Asesor menerima tugas; nomor surat tugas diturunkan dari id supaya pasti unik tanpa mengunci tabel.
+     *
+     * @return bool false bila penawaran sudah tidak menunggu (ditarik admin) atau jadwalnya sudah ditetapkan
      */
-    public function terima(): void
+    public function terima(): bool
     {
-        $this->forceFill([
-            'status' => StatusPenugasan::Diterima,
+        return $this->responsPenawaran([
+            'status' => StatusPenugasan::Diterima->value,
             'direspons_pada' => now(),
             'nomor_surat_tugas' => sprintf('ST-%s-%05d', now()->year, $this->id_penugasan),
             'surat_tugas_terbit_pada' => now(),
-        ])->save();
+        ]);
     }
 
-    public function tolak(string $alasan): void
+    /**
+     * @return bool false bila penawaran sudah tidak menunggu (ditarik admin) atau jadwalnya sudah ditetapkan
+     */
+    public function tolak(string $alasan): bool
     {
-        $this->update([
-            'status' => StatusPenugasan::Ditolak,
+        return $this->responsPenawaran([
+            'status' => StatusPenugasan::Ditolak->value,
             'alasan_penolakan' => $alasan,
             'direspons_pada' => now(),
         ]);
+    }
+
+    /**
+     * Respons hanya tersimpan selama penawaran masih menunggu dan jadwalnya masih draf, diperiksa dalam satu
+     * UPDATE supaya tidak menimpa penarikan penawaran atau penetapan jadwal oleh admin pada saat bersamaan.
+     *
+     * @param  array<string, mixed>  $nilai
+     */
+    private function responsPenawaran(array $nilai): bool
+    {
+        $berubah = self::query()
+            ->whereKey($this->getKey())
+            ->where('status', StatusPenugasan::Menunggu->value)
+            ->whereHas('jadwal', fn ($query) => $query->where('status', StatusJadwal::Draf->value))
+            ->update($nilai);
+
+        $this->refresh();
+
+        return $berubah > 0;
+    }
+
+    /**
+     * Admin menarik penawaran atau membatalkan tugas yang sudah diterima.
+     *
+     * @return bool false bila asesor baru saja merespons sehingga statusnya sudah berubah
+     */
+    public function batalkan(StatusPenugasan $statusSemula): bool
+    {
+        $berubah = self::query()
+            ->whereKey($this->getKey())
+            ->where('status', $statusSemula->value)
+            ->update(['status' => StatusPenugasan::Dibatalkan->value]);
+
+        $this->refresh();
+
+        return $berubah > 0;
     }
 
     public function isMenunggu(): bool

@@ -22,10 +22,12 @@ use App\Support\AsesmenMandiriPresenter;
 use App\Support\JadwalPresenter;
 use App\Support\PenyimpananDokumen;
 use App\Support\PermohonanPresenter;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
@@ -128,14 +130,16 @@ class PendaftaranSertifikasiController extends Controller
      */
     public function store(PermohonanApl01Request $request, PeriodePendaftaran $periode, SkemaSertifikasi $skema): RedirectResponse
     {
-        if ($this->permohonanUntukDiajukanUlang($request->user(), $periode, $skema) || ($alasan = $this->alasanTidakBisaDaftar($request->user(), $periode, $skema))) {
-            return to_route('sertifikasi.index')->with('error', $alasan ?? 'Ajukan ulang permohonan sebelumnya untuk skema ini.');
-        }
+        return $this->satuPengajuan($request->user(), function () use ($request, $periode, $skema) {
+            if ($this->permohonanUntukDiajukanUlang($request->user(), $periode, $skema) || ($alasan = $this->alasanTidakBisaDaftar($request->user(), $periode, $skema))) {
+                return to_route('sertifikasi.index')->with('error', $alasan ?? 'Ajukan ulang permohonan sebelumnya untuk skema ini.');
+            }
 
-        $permohonan = $this->simpanApl01($request, $periode, $skema, null);
+            $permohonan = $this->simpanApl01($request, $periode, $skema, null);
 
-        return to_route('sertifikasi.show', $permohonan)
-            ->with('success', "Permohonan skema {$skema->judul} berhasil diajukan. Hasil verifikasi akan dikirim ke email Anda.");
+            return to_route('sertifikasi.show', $permohonan)
+                ->with('success', "Permohonan skema {$skema->judul} berhasil diajukan. Hasil verifikasi akan dikirim ke email Anda.");
+        });
     }
 
     /**
@@ -159,14 +163,35 @@ class PendaftaranSertifikasiController extends Controller
     {
         $this->pastikanPemilik($request, $permohonan);
 
-        if ($alasan = $this->alasanTidakBisaPerbaiki($permohonan)) {
-            return to_route('sertifikasi.show', $permohonan)->with('error', $alasan);
+        return $this->satuPengajuan($request->user(), function () use ($request, $permohonan) {
+            // Dibaca ulang setelah mendapat kunci: pengiriman sebelumnya mungkin sudah mengubah statusnya.
+            $permohonan->refresh();
+
+            if ($alasan = $this->alasanTidakBisaPerbaiki($permohonan)) {
+                return to_route('sertifikasi.show', $permohonan)->with('error', $alasan);
+            }
+
+            $this->simpanApl01($request, $permohonan->periode, $permohonan->skema, $permohonan);
+
+            return to_route('sertifikasi.show', $permohonan)
+                ->with('success', "Permohonan skema {$permohonan->skema->judul} berhasil diajukan ulang. Hasil verifikasi akan dikirim ke email Anda.");
+        });
+    }
+
+    /**
+     * Jalankan pengajuan APL-01 satu per satu untuk setiap asesi. Tanpa kunci ini, formulir yang terkirim
+     * dua kali (klik ganda, dua tab) lolos pemeriksaan bersamaan dan membuat dua permohonan aktif.
+     *
+     * @param  callable(): RedirectResponse  $simpan
+     */
+    private function satuPengajuan(User $user, callable $simpan): RedirectResponse
+    {
+        try {
+            return Cache::lock("pengajuan-apl-01:{$user->id_user}", 120)->block(15, $simpan);
+        } catch (LockTimeoutException) {
+            return to_route('sertifikasi.index')
+                ->with('error', 'Pengajuan Anda sebelumnya masih diproses. Periksa daftar permohonan sebelum mengirim ulang.');
         }
-
-        $this->simpanApl01($request, $permohonan->periode, $permohonan->skema, $permohonan);
-
-        return to_route('sertifikasi.show', $permohonan)
-            ->with('success', "Permohonan skema {$permohonan->skema->judul} berhasil diajukan ulang. Hasil verifikasi akan dikirim ke email Anda.");
     }
 
     /**
@@ -176,14 +201,24 @@ class PendaftaranSertifikasiController extends Controller
     {
         $this->pastikanPemilik($request, $permohonan);
 
-        if ($permohonan->status !== StatusPermohonan::Diajukan) {
-            return back()->with('error', 'Hanya permohonan yang masih menunggu verifikasi yang bisa dibatalkan.');
-        }
+        // Status diperiksa di dalam kunci baris supaya pembatalan tidak menimpa keputusan admin
+        // yang disimpan bersamaan.
+        $dibatalkan = DB::transaction(function () use ($permohonan, $request) {
+            $terkini = PermohonanSertifikasi::query()->lockForUpdate()->find($permohonan->id_permohonan);
 
-        DB::transaction(function () use ($permohonan, $request) {
+            if ($terkini?->status !== StatusPermohonan::Diajukan) {
+                return false;
+            }
+
             $permohonan->update(['status' => StatusPermohonan::Dibatalkan]);
             $permohonan->catatStatus(StatusPermohonan::Dibatalkan, 'Dibatalkan oleh asesi.', $request->user());
+
+            return true;
         });
+
+        if (! $dibatalkan) {
+            return back()->with('error', 'Hanya permohonan yang masih menunggu verifikasi yang bisa dibatalkan.');
+        }
 
         // Admin perlu tahu supaya tidak lagi memverifikasi permohonan yang sudah dibatalkan.
         Notification::send($this->admin(), new PermohonanDibatalkanAsesi($permohonan->load(['dataDiri', 'skema', 'periode'])));

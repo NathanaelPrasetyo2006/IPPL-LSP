@@ -7,9 +7,11 @@ use App\Models\KodeOtp;
 use App\Models\User;
 use App\Notifications\KodeOtpNotification;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Kirim dan periksa kode OTP 6 digit lewat email.
@@ -25,13 +27,15 @@ class KodeVerifikasi
 
     public const MAKS_PERCOBAAN = 5;
 
+    public const PESAN_GAGAL_KIRIM = 'Email kode verifikasi tidak dapat dikirim saat ini. Coba kirim ulang beberapa saat lagi.';
+
     /** Batas harian dihitung per tanggal WIB, bukan UTC. */
     private const ZONA_WAKTU = 'Asia/Jakarta';
 
     /**
      * Buat kode baru dan kirim ke email akun (atau ke $email, mis. untuk verifikasi email baru).
      *
-     * @throws ValidationException bila masih dalam jeda kirim ulang atau batas harian habis
+     * @throws ValidationException bila masih dalam jeda kirim ulang, batas harian habis, atau email gagal dikirim
      */
     public static function kirim(User $user, TujuanOtp $tujuan, ?string $email = null): void
     {
@@ -51,20 +55,30 @@ class KodeVerifikasi
 
         $kode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-        $otp->fill([
-            'kode_hash' => Hash::make($kode),
-            'kedaluwarsa_pada' => now()->addSeconds(self::BERLAKU_DETIK),
-            'percobaan_salah' => 0,
-            'tanggal_kirim' => now(self::ZONA_WAKTU)->toDateString(),
-            'jumlah_kirim' => $jumlahHariIni + 1,
-            'terakhir_kirim_pada' => now(),
-        ])->save();
+        // Kode baru hanya tersimpan bila emailnya benar-benar terkirim; bila server email gagal,
+        // jeda kirim ulang dan kuota harian tidak terpakai sehingga pengguna bisa langsung mencoba lagi.
+        DB::transaction(function () use ($otp, $kode, $jumlahHariIni, $user, $tujuan, $email) {
+            $otp->fill([
+                'kode_hash' => Hash::make($kode),
+                'kedaluwarsa_pada' => now()->addSeconds(self::BERLAKU_DETIK),
+                'percobaan_salah' => 0,
+                'tanggal_kirim' => now(self::ZONA_WAKTU)->toDateString(),
+                'jumlah_kirim' => $jumlahHariIni + 1,
+                'terakhir_kirim_pada' => now(),
+            ])->save();
 
-        $notifikasi = new KodeOtpNotification($kode, $tujuan);
+            $notifikasi = new KodeOtpNotification($kode, $tujuan);
 
-        $email !== null
-            ? Notification::route('mail', $email)->notify($notifikasi)
-            : $user->notify($notifikasi);
+            try {
+                $email !== null
+                    ? Notification::route('mail', $email)->notify($notifikasi)
+                    : $user->notify($notifikasi);
+            } catch (Throwable $e) {
+                report($e);
+
+                throw ValidationException::withMessages(['kode' => self::PESAN_GAGAL_KIRIM]);
+            }
+        });
     }
 
     /**

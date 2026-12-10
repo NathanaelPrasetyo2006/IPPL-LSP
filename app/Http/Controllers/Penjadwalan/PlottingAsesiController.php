@@ -40,7 +40,12 @@ class PlottingAsesiController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($jadwal, $data) {
+            $tersimpan = DB::transaction(function () use ($jadwal, $data) {
+                // Dikunci supaya plotting tidak mengubah peserta jadwal yang sedang ditetapkan admin lain.
+                if (! JadwalAsesmen::query()->lockForUpdate()->find($jadwal->id_jadwal)?->isDraf()) {
+                    return false;
+                }
+
                 $jadwal->peserta()->delete();
 
                 foreach ($data['plot'] as $baris) {
@@ -49,10 +54,16 @@ class PlottingAsesiController extends Controller
                         'id_penugasan' => $baris['id_penugasan'],
                     ]);
                 }
+
+                return true;
             });
         } catch (UniqueConstraintViolationException) {
             // Peserta yang sama baru saja di-plot ke jadwal lain oleh admin lain.
             throw ValidationException::withMessages(['plot' => 'Sebagian peserta baru saja dijadwalkan di jadwal lain. Muat ulang halaman lalu coba lagi.']);
+        }
+
+        if (! $tersimpan) {
+            return back()->with('error', 'Jadwal ini baru saja ditetapkan, jadi plotting tidak dapat diubah lagi.');
         }
 
         $jumlah = count($data['plot']);

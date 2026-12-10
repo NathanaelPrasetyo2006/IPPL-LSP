@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 /**
  * Data wilayah Indonesia (provinsi → kab/kota → kecamatan → kelurahan) dari API publik wilayah.id,
@@ -52,11 +53,19 @@ class Wilayah
     private static function ambil(string $path): array
     {
         // Kegagalan tidak di-cache, jadi permintaan berikutnya mencoba lagi.
-        return Cache::remember("wilayah:{$path}", now()->addDays(self::CACHE_HARI), fn () => collect(
-            Http::timeout(10)->retry(2, 300)->get(rtrim(config('services.wilayah.url'), '/')."/{$path}.json")->throw()->json('data'),
-        )->map(fn (array $baris) => [
-            'id' => (string) $baris['code'],
-            'nama' => (string) $baris['name'],
-        ])->values()->all());
+        return Cache::remember("wilayah:{$path}", now()->addDays(self::CACHE_HARI), function () use ($path) {
+            $data = Http::timeout(10)->retry(2, 300)->get(rtrim(config('services.wilayah.url'), '/')."/{$path}.json")->throw()->json('data');
+
+            // Respons tanpa daftar (format API berubah, halaman gangguan) tidak boleh tersimpan sebagai
+            // daftar kosong selama berhari-hari; dilempar supaya formulir beralih ke isian manual.
+            if (! is_array($data) || $data === []) {
+                throw new RuntimeException("Respons API wilayah untuk {$path} tidak berisi data.");
+            }
+
+            return collect($data)->map(fn (array $baris) => [
+                'id' => (string) $baris['code'],
+                'nama' => (string) $baris['name'],
+            ])->values()->all();
+        });
     }
 }

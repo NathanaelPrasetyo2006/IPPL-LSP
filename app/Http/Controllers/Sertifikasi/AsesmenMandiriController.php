@@ -105,10 +105,18 @@ class AsesmenMandiriController extends Controller
         }
 
         $kartu = DB::transaction(function () use ($permohonan, $elemen, $jawaban, $kirim) {
-            $asesmen = AsesmenMandiri::query()->firstOrCreate(
+            $asesmen = AsesmenMandiri::query()->createOrFirst(
                 ['id_permohonan' => $permohonan->id_permohonan],
                 ['id_skema' => $permohonan->id_skema, 'id_data_diri' => $permohonan->id_data_diri],
             );
+
+            // Dikunci lalu diperiksa ulang: dua kiriman bersamaan (klik ganda, dua tab) tidak boleh
+            // sama-sama lolos pemeriksaan "belum dikirim" di atas.
+            $asesmen = AsesmenMandiri::query()->lockForUpdate()->findOrFail($asesmen->getKey());
+
+            if ($asesmen->sudahDiajukan()) {
+                return false;
+            }
 
             // Hanya elemen milik skema ini yang disimpan; kunci lain dari kiriman diabaikan.
             foreach ($elemen as $e) {
@@ -132,6 +140,10 @@ class AsesmenMandiriController extends Controller
 
             return KartuPeserta::terbitkan($permohonan);
         });
+
+        if ($kartu === false) {
+            return to_route('sertifikasi.apl-02', $permohonan)->with('error', 'APL-02 ini sudah dikirim dan tidak bisa diubah lagi.');
+        }
 
         if (! $kartu) {
             return to_route('sertifikasi.apl-02', $permohonan)

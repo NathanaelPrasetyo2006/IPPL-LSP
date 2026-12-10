@@ -157,6 +157,17 @@ class TukController extends Controller
      */
     public function destroy(Tuk $tuk): RedirectResponse
     {
+        // Peserta dan asesor jadwal mendatang sudah diberi tahu lokasi ini; menghapusnya membuat jadwal
+        // menunjuk lokasi yang tidak lagi bisa dipilih saat jadwal diubah.
+        $jadwalMendatang = JadwalAsesmen::query()
+            ->where('id_tuk', $tuk->id_tuk)
+            ->whereDate('tanggal', '>=', JadwalAsesmen::hariIni())
+            ->count();
+
+        if ($jadwalMendatang > 0) {
+            return back()->with('error', "Lokasi TUK ini masih dipakai {$jadwalMendatang} jadwal asesmen mendatang. Pindahkan atau hapus jadwal tersebut sebelum menghapus TUK.");
+        }
+
         $tuk->delete();
 
         return to_route('master.tuk.index')

@@ -25,8 +25,8 @@ class EmailVerificationPromptController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        VerifikasiEmailController::mulai($request, $user);
+        $gagal = VerifikasiEmailController::mulai($request, $user);
 
-        return to_route('verifikasi-email.show');
+        return to_route('verifikasi-email.show')->with($gagal ? ['error' => $gagal] : []);
     }
 }

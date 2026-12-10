@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Semua menu di dalam aplikasi mewajibkan email terverifikasi (middleware `verified`).
@@ -163,7 +164,12 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function sendEmailVerificationNotification(): void
     {
-        KodeVerifikasi::kirim($this, TujuanOtp::VerifikasiEmail);
+        try {
+            KodeVerifikasi::kirim($this, TujuanOtp::VerifikasiEmail);
+        } catch (ValidationException) {
+            // Dipanggil dari listener event; kegagalan ditangani VerifikasiEmailController::mulai()
+            // dan halaman verifikasi menyediakan tombol kirim ulang.
+        }
     }
 
     /**

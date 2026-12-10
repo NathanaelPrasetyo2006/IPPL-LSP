@@ -6,6 +6,8 @@ use App\Enums\JenisDokumen;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -22,22 +24,44 @@ class PenyimpananDokumen
     /**
      * Simpan file dengan nama yang mudah dibaca: jenis + waktu unggah + akhiran acak
      * (supaya unggahan ulang tidak menimpa file lama sebelum data tersimpan).
+     *
+     * @throws ValidationException bila file gagal ditulis ke disk (disk penuh, izin folder salah)
      */
     public static function simpan(UploadedFile $file, string $folder, JenisDokumen $jenis): string
     {
         $nama = sprintf('%s_%s_%s.%s', $jenis->value, now()->format('Ymd-His'), Str::lower(Str::random(4)), $file->extension());
 
-        return $file->storeAs($folder, $nama, self::DISK);
+        // Disk dikonfigurasi 'throw' => false, jadi kegagalan menulis hanya terlihat dari nilai false.
+        $path = $file->storeAs($folder, $nama, self::DISK);
+
+        if (! is_string($path) || $path === '') {
+            report(new RuntimeException("Gagal menyimpan dokumen {$jenis->value} ke {$folder}."));
+
+            throw ValidationException::withMessages([
+                "dokumen.{$jenis->value}" => "File {$jenis->label()} gagal disimpan di server. Coba unggah ulang; bila terus gagal, hubungi admin LSP.",
+            ]);
+        }
+
+        return $path;
     }
 
     /**
      * Salin file yang sudah tersimpan ke folder lain dengan pola nama yang sama seperti simpan().
+     *
+     * @throws ValidationException bila file sumber sudah tidak ada atau gagal disalin
      */
     public static function salin(string $path, string $folder, JenisDokumen $jenis): string
     {
         $tujuan = sprintf('%s/%s_%s_%s.%s', $folder, $jenis->value, now()->format('Ymd-His'), Str::lower(Str::random(4)), pathinfo($path, PATHINFO_EXTENSION));
 
-        Storage::disk(self::DISK)->copy($path, $tujuan);
+        // Tanpa pemeriksaan ini permohonan tercatat punya dokumen yang filenya tidak pernah ada.
+        if (! Storage::disk(self::DISK)->exists($path) || ! Storage::disk(self::DISK)->copy($path, $tujuan)) {
+            report(new RuntimeException("Gagal menyalin dokumen {$jenis->value} dari {$path}."));
+
+            throw ValidationException::withMessages([
+                "dokumen.{$jenis->value}" => "File {$jenis->label()} dari permohonan sebelumnya tidak ditemukan di server. Unggah ulang file ini.",
+            ]);
+        }
 
         return $tujuan;
     }

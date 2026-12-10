@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Penjadwalan;
 
-use App\Enums\StatusPenugasan;
 use App\Http\Controllers\Controller;
 use App\Models\Asesor;
 use App\Models\JadwalAsesmen;
@@ -88,7 +87,10 @@ class PenugasanAsesorController extends Controller
         }
 
         $suratTugasDicabut = $penugasan->isDiterima();
-        $penugasan->update(['status' => StatusPenugasan::Dibatalkan]);
+
+        if (! $penugasan->batalkan($penugasan->status)) {
+            return back()->with('error', "{$penugasan->asesor->nama} baru saja merespons penawaran ini. Muat ulang halaman lalu periksa statusnya.");
+        }
 
         $penugasan->asesor->user?->notify(new PenugasanAsesorDibatalkan($penugasan, $suratTugasDicabut));
 

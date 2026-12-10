@@ -10,9 +10,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class BiodataController extends Controller
 {
@@ -68,10 +71,28 @@ class BiodataController extends Controller
         if ($request->hasFile('pas_foto')) {
             $fotoLama = $asesor->file_pas_foto;
             $foto = $request->file('pas_foto');
-            $data['file_pas_foto'] = $foto->storeAs('asesor/pas-foto', $this->namaPasFoto($asesor, $foto->extension()), self::DISK);
+            $path = $foto->storeAs('asesor/pas-foto', $this->namaPasFoto($asesor, $foto->extension()), self::DISK);
+
+            // Disk dikonfigurasi 'throw' => false: tanpa pemeriksaan ini path kosong ikut tersimpan.
+            if (! is_string($path) || $path === '') {
+                report(new RuntimeException("Gagal menyimpan pas foto asesor {$asesor->id_asesor}."));
+
+                throw ValidationException::withMessages(['pas_foto' => 'Pas foto gagal disimpan di server. Coba unggah ulang; bila terus gagal, hubungi admin LSP.']);
+            }
+
+            $data['file_pas_foto'] = $path;
         }
 
-        $asesor->update([...$data, 'biodata_diperbarui_pada' => now()]);
+        try {
+            $asesor->update([...$data, 'biodata_diperbarui_pada' => now()]);
+        } catch (Throwable $e) {
+            // Foto baru tidak terpakai bila data gagal disimpan.
+            if (isset($data['file_pas_foto'])) {
+                Storage::disk(self::DISK)->delete($data['file_pas_foto']);
+            }
+
+            throw $e;
+        }
 
         // Foto lama baru dihapus setelah data tersimpan, supaya tidak hilang bila update gagal.
         if ($fotoLama) {

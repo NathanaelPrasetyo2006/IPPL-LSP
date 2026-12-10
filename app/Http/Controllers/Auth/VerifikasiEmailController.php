@@ -28,16 +28,24 @@ class VerifikasiEmailController extends Controller
     /**
      * Mulai verifikasi untuk akun ini: simpan di session lalu kirim kode.
      * Bila masih dalam jeda kirim ulang, kode sebelumnya tetap bisa dipakai.
+     *
+     * @return string|null pesan kesalahan bila tidak ada kode berlaku yang bisa dipakai
      */
-    public static function mulai(Request $request, User $user): void
+    public static function mulai(Request $request, User $user): ?string
     {
         $request->session()->put(self::SESSION, ['id_user' => $user->id_user]);
 
         try {
             KodeVerifikasi::kirim($user, TujuanOtp::VerifikasiEmail);
-        } catch (ValidationException) {
-            // Jeda kirim ulang atau batas harian; halaman kode menampilkan sisa waktunya.
+        } catch (ValidationException $e) {
+            // Jeda kirim ulang: kode sebelumnya masih berlaku. Selain itu (batas harian habis atau
+            // email gagal dikirim) pengguna perlu tahu bahwa belum ada kode yang masuk ke emailnya.
+            if (! KodeVerifikasi::status($user, TujuanOtp::VerifikasiEmail)['terkirim']) {
+                return $e->validator->errors()->first('kode');
+            }
         }
+
+        return null;
     }
 
     public function show(Request $request): Response|RedirectResponse

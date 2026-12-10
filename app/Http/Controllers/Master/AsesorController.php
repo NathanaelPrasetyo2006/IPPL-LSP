@@ -16,9 +16,12 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class AsesorController extends Controller
 {
+    private const PESAN_EMAIL_GAGAL = 'Periksa pengaturan email (MAIL_*) di .env, lalu gunakan tombol Kirim ulang verifikasi.';
+
     /**
      * Daftar akun asesor.
      */
@@ -99,7 +102,10 @@ class AsesorController extends Controller
             return $user;
         });
 
-        $this->kirimAktivasi($user, $data['nama']);
+        if (! $this->kirimAktivasi($user, $data['nama'])) {
+            return to_route('master.asesor.index')
+                ->with('error', "Akun asesor {$data['nama']} berhasil dibuat, tetapi email aktivasi gagal dikirim. ".self::PESAN_EMAIL_GAGAL);
+        }
 
         return to_route('master.asesor.index')
             ->with('success', "Akun asesor {$data['nama']} berhasil dibuat. Password sementara & link verifikasi sudah dikirim ke {$data['email']}.");
@@ -154,8 +160,9 @@ class AsesorController extends Controller
             $user?->update(['email' => $data['email']]);
         });
 
-        if ($kirimUlang) {
-            $this->kirimAktivasi($user, $data['nama']);
+        if ($kirimUlang && ! $this->kirimAktivasi($user, $data['nama'])) {
+            return to_route('master.asesor.index')
+                ->with('error', 'Data akun asesor diperbarui, tetapi email aktivasi ke alamat baru gagal dikirim. '.self::PESAN_EMAIL_GAGAL);
         }
 
         // Asesor yang sudah aktif perlu tahu data akunnya diubah admin; akun yang belum aktif
@@ -187,7 +194,9 @@ class AsesorController extends Controller
             return back()->with('error', 'Akun asesor ini sudah terverifikasi.');
         }
 
-        $this->kirimAktivasi($user, $asesor->nama);
+        if (! $this->kirimAktivasi($user, $asesor->nama)) {
+            return back()->with('error', 'Email aktivasi gagal dikirim. Periksa pengaturan email (MAIL_*) di .env, lalu coba lagi.');
+        }
 
         return back()->with('success', "Password sementara & link verifikasi dikirim ulang ke {$user->email}.");
     }
@@ -195,8 +204,10 @@ class AsesorController extends Controller
     /**
      * Buat password sementara baru lalu kirim bersama link verifikasi dalam satu email.
      * Password lama tidak tersimpan dalam bentuk asli, jadi setiap pengiriman membuat yang baru.
+     *
+     * @return bool false bila email gagal dikirim (kesalahan sudah dicatat ke log)
      */
-    private function kirimAktivasi(User $user, string $nama): void
+    private function kirimAktivasi(User $user, string $nama): bool
     {
         $password = Str::password(12, symbols: false);
 
@@ -205,7 +216,15 @@ class AsesorController extends Controller
             'must_change_password' => true,
         ])->save();
 
-        $user->notify(new AsesorVerifikasiAkun($nama, $password));
+        try {
+            $user->notify(new AsesorVerifikasiAkun($nama, $password));
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
+
+        return true;
     }
 
     /**

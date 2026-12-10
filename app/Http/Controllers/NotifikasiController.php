@@ -21,7 +21,8 @@ class NotifikasiController extends Controller
         $url = $notifikasi->data['url'] ?? null;
 
         // Hanya path internal yang diikuti supaya tidak bisa dipakai sebagai open redirect.
-        return is_string($url) && str_starts_with($url, '/') && ! str_starts_with($url, '//')
+        // Path seperti "/\host" juga ditolak karena browser membacanya sebagai "//host".
+        return is_string($url) && preg_match('#^/(?![/\\\\])#', $url)
             ? redirect($url)
             : back();
     }
