@@ -17,6 +17,7 @@ use App\Models\Tuk;
 use App\Models\User;
 use App\Notifications\JadwalAsesmenDefinitif;
 use App\Notifications\RuangKelompokDiperbarui;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -173,7 +174,7 @@ test('end to end: schedule, group allocation, QR attendance, and assessor access
         ->assertInertia(fn (Assert $page) => $page->component('sertifikasi/apl-02')->where('mode', 'asesor'));
 
     // 5. Hari pelaksanaan: asesor Budi membuka halaman presensi (hanya kelompoknya).
-    $this->travelTo($tanggal->copy()->setTime(7, 30));
+    $this->travelTo(Carbon::parse($tanggal->toDateString().' 07:30', JadwalAsesmen::zonaLokal()));
 
     $this->actingAs($this->asesor->user)->get("/pelaksanaan/{$jadwal->ulid}")
         ->assertOk()
@@ -271,6 +272,64 @@ test('invalid scans are rejected with a clear reason', function () {
     expect($peserta['dedi']->pesertaJadwal->fresh()->status_kehadiran)->toBeNull();
 
     $this->actingAs($this->admin)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", [])->assertJsonValidationErrors('kode');
+});
+
+test('assessors cannot enumerate card numbers to learn about candidates outside the schedule', function () {
+    [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
+    $lain = pesertaPelaksanaan($this, 'Fajar Nugroho');
+    $lain->dataDiri->user->forceFill(['nonaktif_pada' => now(), 'dinonaktifkan_oleh' => $this->admin->id_user])->save();
+
+    $jawaban = collect([
+        $lain->kartuPeserta->nomor,                // kartu asesi di luar jadwal (juga tidak berlaku)
+        isiQr(pesertaPelaksanaan($this, 'Gita')),   // kartu asesi lain yang berlaku, belum dijadwalkan
+        'EID-2026-99999',                           // nomor kartu yang tidak ada
+    ])->map(fn (string $kode) => $this->actingAs($this->asesor->user)
+        ->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => $kode])
+        ->assertOk()
+        ->json());
+
+    // Ketiganya dijawab sama persis: tidak ada identitas, alasan, maupun jadwal lain yang bocor.
+    expect($jawaban->unique()->count())->toBe(1)
+        ->and($jawaban->first()['hasil'])->toBe('ditolak')
+        ->and($jawaban->first()['peserta'])->toBeNull()
+        ->and($jawaban->first()['pesan'])->not->toContain('Fajar');
+
+    // Kartu tidak berlaku milik peserta jadwal ini tetap dijelaskan, supaya asesor tahu harus menolak siapa.
+    $peserta['dedi']->dataDiri->user->forceFill(['nonaktif_pada' => now(), 'dinonaktifkan_oleh' => $this->admin->id_user])->save();
+    $this->actingAs($this->asesor->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['dedi'])])
+        ->assertJsonPath('hasil', 'ditolak')
+        ->assertJsonPath('peserta.nama', 'Dedi Kurniawan');
+});
+
+test('attendance follows the calendar day at the test site even when the server runs on UTC', function () {
+    $zonaAsal = date_default_timezone_get();
+    date_default_timezone_set('UTC');
+    config(['app.timezone' => 'UTC', 'app.zona_lokal' => 'Asia/Makassar']);
+
+    try {
+        [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => '2027-03-10']);
+
+        // 07.30 WITA pada hari H = 23.30 UTC sehari sebelumnya.
+        $this->travelTo(Carbon::parse('2027-03-09 23:30:00', 'UTC'));
+
+        expect($jadwal->presensiDibuka())->toBeTrue();
+
+        $this->actingAs($this->asesor->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
+            ->assertJsonPath('hasil', 'valid');
+
+        $this->actingAs($this->asesor->user)
+            ->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'hadir', 'metode' => 'scan_qr', 'kode' => isiQr($peserta['citra'])])
+            ->assertSessionHas('success', 'Citra Lestari tercatat hadir pukul 07.30 WITA.');
+
+        expect($jadwal->waktu())->toBe('08.00–12.00 WITA');
+
+        // 00.30 WITA keesokan harinya: hari pelaksanaan sudah lewat.
+        $this->travelTo(Carbon::parse('2027-03-10 16:30:00', 'UTC'));
+        expect($jadwal->sudahLewat())->toBeTrue()
+            ->and($peserta['dedi']->pesertaJadwal->fresh()->kehadiran())->toBe('tidak_hadir');
+    } finally {
+        date_default_timezone_set($zonaAsal);
+    }
 });
 
 test('an assessor is redirected for participants of another group, while admin can record everyone', function () {
@@ -431,13 +490,26 @@ test('admin sets a room per group and its participants and assessor are notified
     Notification::assertNothingSent();
 });
 
-test('group numbers are filled in for schedules fixed before the feature existed', function () {
+test('schedules fixed before the feature existed are numbered once by a migration, not by page views', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
     PenugasanAsesor::query()->update(['nomor_kelompok' => null]);
     PesertaJadwal::query()->update(['nomor_urut' => null]);
 
-    $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")
-        ->assertInertia(fn (Assert $page) => $page->where('kelompok.0.nama', 'Kelompok 1')->where('kelompok.1.nama', 'Kelompok 2'));
+    // Membuka halaman (termasuk oleh asesor) tidak lagi menulis ke database.
+    $this->actingAs($this->asesor->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertOk();
+    expect(PesertaJadwal::query()->whereNotNull('nomor_urut')->exists())->toBeFalse();
 
-    expect($peserta['dedi']->pesertaJadwal->fresh()->nomor_urut)->toBe(2);
+    (require database_path('migrations/2026_12_11_090000_isi_nomor_kelompok_jadwal_definitif_lama.php'))->up();
+
+    // Sama seperti saat penetapan: Ani (kelompok 1), Budi (kelompok 2) berisi Citra (01) dan Dedi (02).
+    expect(PenugasanAsesor::query()->where('id_asesor', $this->asesorLain->id_asesor)->value('nomor_kelompok'))->toBe(1)
+        ->and(PenugasanAsesor::query()->where('id_asesor', $this->asesor->id_asesor)->value('nomor_kelompok'))->toBe(2)
+        ->and($peserta['citra']->pesertaJadwal->fresh()->nomor_urut)->toBe(1)
+        ->and($peserta['dedi']->pesertaJadwal->fresh()->nomor_urut)->toBe(2)
+        ->and($peserta['eka']->pesertaJadwal->fresh()->nomor_urut)->toBe(1);
+
+    // Halaman penugasan asesor ikut menampilkan kelompok dan nomornya.
+    $penugasan = PenugasanAsesor::query()->where('id_asesor', $this->asesor->id_asesor)->sole();
+    $this->actingAs($this->asesor->user)->get("/asesor/penugasan/{$penugasan->ulid}")
+        ->assertInertia(fn (Assert $page) => $page->where('penugasan.nama_kelompok', 'Kelompok 2')->where('peserta.1.nomor_urut', 2));
 });

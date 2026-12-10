@@ -26,6 +26,8 @@ use Illuminate\Validation\ValidationException;
  */
 class PresensiController extends Controller
 {
+    private const BUKAN_PESERTA = 'E-ID Card tidak dikenali atau pemegangnya bukan peserta jadwal ini. Pastikan yang dipindai adalah QR pada E-ID Card, atau hubungi admin LSP.';
+
     /**
      * Validasi hasil pindaian. Selalu 200 dengan `hasil`: valid | sudah_hadir | kelompok_lain | ditolak,
      * supaya pemindai bisa langsung lanjut ke kartu berikutnya tanpa menangani error HTTP.
@@ -47,12 +49,20 @@ class PresensiController extends Controller
         }
 
         $kartu = KartuPeserta::cariDariPindaian($data['kode']);
+        $kartu?->load(['permohonan.dataDiri.user', 'permohonan.pesertaJadwal.jadwal.skema', 'permohonan.pesertaJadwal.jadwal.tuk']);
+        $peserta = $kartu?->permohonan?->pesertaJadwal;
+
+        // Asesor hanya boleh tahu tentang pemegang kartu yang memang peserta jadwal ini. Kartu yang tidak
+        // dikenal dan kartu peserta lain dijawab sama persis, supaya nomor kartu yang berurutan tidak bisa
+        // dicoba satu per satu untuk mengumpulkan identitas dan jadwal asesi lain.
+        if ($peserta?->id_jadwal !== $jadwal->id_jadwal && ! $akses->isAdmin()) {
+            return $this->hasil('ditolak', self::BUKAN_PESERTA);
+        }
 
         if ($kartu === null) {
             return $this->hasil('ditolak', 'QR tidak dikenali sebagai E-ID Card peserta. Pastikan yang dipindai adalah QR pada E-ID Card, atau ketik nomor kartunya (mis. EID-2026-00001).');
         }
 
-        $kartu->load(['permohonan.dataDiri.user', 'permohonan.pesertaJadwal.jadwal.skema', 'permohonan.pesertaJadwal.jadwal.tuk']);
         $permohonan = $kartu->permohonan;
         $identitas = ['nama' => $permohonan->dataDiri->nama_lengkap, 'nomor_kartu' => $kartu->nomor, 'kode_asesi' => $permohonan->dataDiri->kode_asesi];
 
@@ -60,8 +70,7 @@ class PresensiController extends Controller
             return $this->hasil('ditolak', "E-ID Card {$kartu->nomor} tidak berlaku. {$alasan}", $identitas);
         }
 
-        $peserta = $permohonan->pesertaJadwal;
-
+        // Sampai di sini hanya admin: rincian jadwal lain membantu mengarahkan peserta yang salah datang.
         if ($peserta?->id_jadwal !== $jadwal->id_jadwal) {
             $lain = $peserta?->jadwal;
 

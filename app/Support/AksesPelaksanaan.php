@@ -65,7 +65,7 @@ final class AksesPelaksanaan
     {
         $alasan = $this->jadwal->alasanPresensiDitutup();
 
-        if ($alasan !== null && ! $lewatPindaian && $this->isAdmin() && $this->jadwal->isDefinitif() && $this->jadwal->tanggal->lt(today())) {
+        if ($alasan !== null && ! $lewatPindaian && $this->isAdmin() && $this->jadwal->isDefinitif() && $this->jadwal->sudahLewat()) {
             return null;
         }
 

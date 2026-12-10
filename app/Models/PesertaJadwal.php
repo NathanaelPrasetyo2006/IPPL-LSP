@@ -103,7 +103,7 @@ class PesertaJadwal extends Model
             return $this->status_kehadiran->value;
         }
 
-        return $this->jadwal->tanggal->lt(today()) ? StatusKehadiran::TidakHadir->value : 'belum';
+        return $this->jadwal->sudahLewat() ? StatusKehadiran::TidakHadir->value : 'belum';
     }
 
     /**
@@ -112,7 +112,7 @@ class PesertaJadwal extends Model
     public function jamPresensi(): ?string
     {
         return $this->waktu_presensi
-            ? trim($this->waktu_presensi->format('H.i').' '.JadwalAsesmen::zonaWaktu())
+            ? $this->waktu_presensi->copy()->setTimezone(JadwalAsesmen::zonaLokal())->format('H.i').' '.JadwalAsesmen::zonaWaktu()
             : null;
     }
 

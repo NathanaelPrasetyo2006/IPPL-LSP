@@ -50,6 +50,12 @@ export default function PemindaiQr({ onPindai, dijeda, memeriksa }: PemindaiQrPr
     const terakhirRef = useRef<{ teks: string; waktu: number }>({ teks: '', waktu: 0 });
     const dijedaRef = useRef(dijeda);
     const onPindaiRef = useRef(onPindai);
+    /**
+     * Naik setiap kali kamera dimatikan (termasuk saat komponen dilepas). Permintaan kamera yang masih
+     * menunggu izin browser membandingkannya setelah await: bila berubah, stream-nya langsung dihentikan
+     * supaya kamera tidak tetap menyala setelah pengguna pindah halaman.
+     */
+    const percobaanRef = useRef(0);
 
     const [kameraAktif, setKameraAktif] = useState(false);
     const [menyalakan, setMenyalakan] = useState(false);
@@ -65,6 +71,8 @@ export default function PemindaiQr({ onPindai, dijeda, memeriksa }: PemindaiQrPr
     const kameraDidukung = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
     const matikanKamera = useCallback(() => {
+        percobaanRef.current++;
+
         if (frameRef.current !== null) {
             cancelAnimationFrame(frameRef.current);
             frameRef.current = null;
@@ -133,15 +141,25 @@ export default function PemindaiQr({ onPindai, dijeda, memeriksa }: PemindaiQrPr
     const nyalakanKamera = useCallback(
         async (indeks: number, kamera: MediaDeviceInfo[]) => {
             matikanKamera();
+            const percobaan = percobaanRef.current;
+            const usang = () => percobaan !== percobaanRef.current;
+            let stream: MediaStream | null = null;
+
             setErrorKamera(null);
             setMenyalakan(true);
 
             try {
                 const deviceId = kamera[indeks]?.deviceId;
-                const stream = await navigator.mediaDevices.getUserMedia({
+                stream = await navigator.mediaDevices.getUserMedia({
                     video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } },
                     audio: false,
                 });
+
+                // Komponen sudah dilepas atau kamera dimatikan/diganti selama menunggu izin.
+                if (usang()) {
+                    stream.getTracks().forEach((track) => track.stop());
+                    return;
+                }
 
                 streamRef.current = stream;
 
@@ -150,9 +168,18 @@ export default function PemindaiQr({ onPindai, dijeda, memeriksa }: PemindaiQrPr
                     await videoRef.current.play();
                 }
 
+                if (usang()) {
+                    return;
+                }
+
                 // Label perangkat baru tersedia setelah izin kamera diberikan.
                 if (kamera.length === 0) {
                     const perangkat = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+
+                    if (usang()) {
+                        return;
+                    }
+
                     const aktif = stream.getVideoTracks()[0]?.getSettings().deviceId;
 
                     setDaftarKamera(perangkat);
@@ -165,11 +192,17 @@ export default function PemindaiQr({ onPindai, dijeda, memeriksa }: PemindaiQrPr
                 }
 
                 setKameraAktif(true);
+                setMenyalakan(false);
                 pindaiFrame();
             } catch (error) {
+                if (usang()) {
+                    // matikanKamera() versi terbaru sudah berjalan; stream yang sempat didapat tetap dihentikan.
+                    stream?.getTracks().forEach((track) => track.stop());
+                    return;
+                }
+
                 matikanKamera();
                 setErrorKamera(pesanErrorKamera(error));
-            } finally {
                 setMenyalakan(false);
             }
         },

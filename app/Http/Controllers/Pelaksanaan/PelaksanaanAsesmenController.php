@@ -41,8 +41,9 @@ class PelaksanaanAsesmenController extends Controller
             fn (Builder $q) => $q->where('id_asesor', $idAsesor)->where('status', StatusPenugasan::Diterima),
         );
 
-        $hariIni = today()->toDateString();
-        $besok = today()->addDay()->toDateString();
+        // Hari ini menurut kalender di lokasi TUK, bukan zona server.
+        $hariIni = JadwalAsesmen::hariIni()->toDateString();
+        $besok = JadwalAsesmen::hariIni()->addDay()->toDateString();
 
         $jadwal = JadwalAsesmen::query()
             ->where('status', StatusJadwal::Definitif)
@@ -69,7 +70,7 @@ class PelaksanaanAsesmenController extends Controller
             ->paginate(10)
             ->withQueryString()
             ->through(function (JadwalAsesmen $j) {
-                $lewat = $j->tanggal->lt(today());
+                $lewat = $j->sudahLewat();
 
                 return [
                     'ulid' => $j->ulid,
@@ -79,7 +80,7 @@ class PelaksanaanAsesmenController extends Controller
                     'waktu' => $j->waktu(),
                     'ruang' => $j->ruang,
                     'jumlah_kelompok' => $j->kelompok_count,
-                    'hari_ini' => $j->tanggal->isToday(),
+                    'hari_ini' => $j->hariPelaksanaan(),
                     'sudah_lewat' => $lewat,
                     'rekap' => [
                         'total' => $j->peserta_count,
@@ -109,11 +110,6 @@ class PelaksanaanAsesmenController extends Controller
             return to_route('penjadwalan.jadwal.show', $jadwal)->with('error', 'Pelaksanaan & presensi baru tersedia setelah jadwal ditetapkan.');
         }
 
-        // Jadwal yang ditetapkan sebelum ada fitur kelompok dinomori sekarang.
-        if ($jadwal->peserta()->whereNull('nomor_urut')->exists()) {
-            $jadwal->alokasikanKelompok();
-        }
-
         $peserta = $jadwal->peserta()
             ->with(PelaksanaanPresenter::RELASI_PESERTA)
             ->when(! $akses->isAdmin(), fn (Builder $query) => $query->where('id_penugasan', $akses->penugasan->id_penugasan))
@@ -136,7 +132,7 @@ class PelaksanaanAsesmenController extends Controller
                 'bisa_pindai' => $akses->alasanTidakBisaMencatat(lewatPindaian: true) === null,
                 'bisa_catat_manual' => $akses->alasanTidakBisaMencatat(lewatPindaian: false) === null,
                 'alasan_ditutup' => $akses->alasanTidakBisaMencatat(lewatPindaian: false),
-                'bisa_atur_ruang' => $akses->isAdmin() && ! $jadwal->tanggal->lt(today()),
+                'bisa_atur_ruang' => $akses->isAdmin() && ! $jadwal->sudahLewat(),
             ],
             'kelompok' => $kelompok,
             'peserta' => $peserta->map(fn (PesertaJadwal $p) => PelaksanaanPresenter::peserta($p, $akses, $namaPencatat))->values(),
@@ -153,7 +149,7 @@ class PelaksanaanAsesmenController extends Controller
     {
         abort_unless($penugasan->id_jadwal === $jadwal->id_jadwal && $penugasan->isDiterima(), 404);
 
-        if (! $jadwal->isDefinitif() || $jadwal->tanggal->lt(today())) {
+        if (! $jadwal->isDefinitif() || $jadwal->sudahLewat()) {
             return back()->with('error', 'Ruang kelompok hanya bisa diatur untuk jadwal definitif yang belum lewat.');
         }
 

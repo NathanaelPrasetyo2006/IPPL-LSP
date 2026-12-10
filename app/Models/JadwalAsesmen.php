@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Jadwal uji kompetensi satu skema di satu TUK pada tanggal dan jam tertentu.
@@ -54,6 +55,11 @@ class JadwalAsesmen extends Model
      * @var list<string>
      */
     public const KOLOM_TERKUNCI = ['id_periode', 'id_skema', 'id_tuk', 'tanggal', 'jam_mulai', 'jam_selesai'];
+
+    /**
+     * @var list<string>
+     */
+    private const ZONA_INDONESIA = ['Asia/Jakarta', 'Asia/Pontianak', 'Asia/Makassar', 'Asia/Jayapura'];
 
     /**
      * @return BelongsTo<PeriodePendaftaran, $this>
@@ -223,8 +229,8 @@ class JadwalAsesmen extends Model
     {
         return match (true) {
             ! $this->isDefinitif() => 'Jadwal belum ditetapkan.',
-            $this->tanggal->gt(today()) => "Presensi baru dibuka pada hari pelaksanaan, {$this->tanggalLengkap()}.",
-            $this->tanggal->lt(today()) => 'Hari pelaksanaan sudah lewat; presensi sudah ditutup.',
+            $this->tanggal->gt(self::hariIni()) => "Presensi baru dibuka pada hari pelaksanaan, {$this->tanggalLengkap()}.",
+            $this->sudahLewat() => 'Hari pelaksanaan sudah lewat; presensi sudah ditutup.',
             default => null,
         };
     }
@@ -232,6 +238,39 @@ class JadwalAsesmen extends Model
     public function presensiDibuka(): bool
     {
         return $this->alasanPresensiDitutup() === null;
+    }
+
+    /**
+     * Hari pelaksanaan sudah lewat menurut kalender di lokasi TUK.
+     */
+    public function sudahLewat(): bool
+    {
+        return $this->tanggal->lt(self::hariIni());
+    }
+
+    public function hariPelaksanaan(): bool
+    {
+        return $this->tanggal->isSameDay(self::hariIni());
+    }
+
+    /**
+     * Tanggal hari ini di lokasi TUK (zonaLokal), sebagai tanggal tengah malam di zona aplikasi supaya
+     * bisa dibandingkan langsung dengan kolom `tanggal`. Server yang berjalan di UTC tetap membuka
+     * presensi tepat pada pergantian hari setempat, bukan pukul 08.00 WITA.
+     */
+    public static function hariIni(): Carbon
+    {
+        return Carbon::parse(Carbon::now(self::zonaLokal())->toDateString());
+    }
+
+    /**
+     * Zona waktu lokasi uji: APP_ZONA_LOKAL, atau APP_TIMEZONE bila sudah zona Indonesia, selain itu WITA.
+     */
+    public static function zonaLokal(): string
+    {
+        $zona = config('app.zona_lokal') ?: config('app.timezone');
+
+        return in_array($zona, self::ZONA_INDONESIA, true) ? $zona : 'Asia/Makassar';
     }
 
     /**
@@ -251,15 +290,14 @@ class JadwalAsesmen extends Model
     }
 
     /**
-     * Singkatan zona waktu Indonesia sesuai APP_TIMEZONE; kosong untuk zona lain.
+     * Singkatan zona waktu lokasi uji (zonaLokal), mis. "WITA".
      */
     public static function zonaWaktu(): string
     {
-        return match (config('app.timezone')) {
+        return match (self::zonaLokal()) {
             'Asia/Jakarta', 'Asia/Pontianak' => 'WIB',
             'Asia/Makassar' => 'WITA',
-            'Asia/Jayapura' => 'WIT',
-            default => '',
+            default => 'WIT',
         };
     }
 

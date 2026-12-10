@@ -68,6 +68,12 @@ return [
     'timezone' => env('APP_TIMEZONE', 'UTC'),
 
     /*
+    | Zona waktu lokasi uji (TUK): menentukan "hari pelaksanaan" untuk presensi dan label WIB/WITA/WIT,
+    | terlepas dari APP_TIMEZONE server. Kosong: ikut APP_TIMEZONE bila zona Indonesia, selain itu Asia/Makassar.
+    */
+    'zona_lokal' => env('APP_ZONA_LOKAL'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
