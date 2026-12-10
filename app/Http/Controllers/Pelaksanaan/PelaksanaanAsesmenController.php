@@ -137,7 +137,7 @@ class PelaksanaanAsesmenController extends Controller
             'kelompok' => $kelompok,
             'peserta' => $peserta->map(fn (PesertaJadwal $p) => PelaksanaanPresenter::peserta($p, $akses, $namaPencatat))->values(),
             'rekap' => PelaksanaanPresenter::rekap($peserta),
-            'diperbarui' => now()->format('H.i.s'),
+            'diperbarui' => now(JadwalAsesmen::zonaLokal())->format('H.i.s'),
         ]);
     }
 

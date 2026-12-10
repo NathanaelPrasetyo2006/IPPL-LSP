@@ -51,7 +51,7 @@ class JadwalAsesmenController extends Controller
             ])
             ->when($status, fn ($query) => $query->where('status', $status))
             // Jadwal terdekat lebih dulu; yang sudah lewat turun ke bawah.
-            ->orderByRaw('case when tanggal >= ? then 0 else 1 end', [today()->toDateString()])
+            ->orderByRaw('case when tanggal >= ? then 0 else 1 end', [JadwalAsesmen::hariIni()->toDateString()])
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
             ->paginate(10)
@@ -70,7 +70,7 @@ class JadwalAsesmenController extends Controller
                 'asesor_diterima' => $j->asesor_diterima_count,
                 'asesor_menunggu' => $j->asesor_menunggu_count,
                 'status' => $j->status->value,
-                'sudah_lewat' => $j->tanggal->lt(today()),
+                'sudah_lewat' => $j->sudahLewat(),
             ]);
 
         return Inertia::render('penjadwalan/jadwal/index', [
@@ -78,7 +78,7 @@ class JadwalAsesmenController extends Controller
             'filters' => ['status' => $status?->value],
             'stats' => [
                 'draf' => JadwalAsesmen::query()->where('status', StatusJadwal::Draf)->count(),
-                'definitif_mendatang' => JadwalAsesmen::query()->where('status', StatusJadwal::Definitif)->whereDate('tanggal', '>=', today())->count(),
+                'definitif_mendatang' => JadwalAsesmen::query()->where('status', StatusJadwal::Definitif)->whereDate('tanggal', '>=', JadwalAsesmen::hariIni())->count(),
                 'menunggu_respons' => PenugasanAsesor::query()->where('status', StatusPenugasan::Menunggu)->count(),
                 'peserta_belum_dijadwalkan' => self::pesertaSiap()->count(),
             ],
@@ -269,7 +269,18 @@ class JadwalAsesmenController extends Controller
         }
 
         $peserta = DB::transaction(function () use ($jadwal) {
-            $jadwal->update(['status' => StatusJadwal::Definitif, 'ditetapkan_pada' => now()]);
+            // Ubah status hanya bila masih draf, supaya klik ganda atau dua admin sekaligus tidak
+            // menetapkan jadwal yang sama dua kali (dan mengirim pemberitahuan ganda ke peserta).
+            $diubah = JadwalAsesmen::query()
+                ->whereKey($jadwal->id_jadwal)
+                ->where('status', StatusJadwal::Draf)
+                ->update(['status' => StatusJadwal::Definitif, 'ditetapkan_pada' => now(), 'updated_at' => now()]);
+
+            if ($diubah === 0) {
+                return null;
+            }
+
+            $jadwal->refresh();
 
             // Peserta setiap asesor menjadi satu kelompok bernomor, dengan nomor urut peserta.
             $jadwal->alokasikanKelompok();
@@ -287,6 +298,10 @@ class JadwalAsesmenController extends Controller
 
             return $peserta;
         });
+
+        if ($peserta === null) {
+            return back()->with('error', 'Jadwal ini sudah ditetapkan sebelumnya.');
+        }
 
         // Dikirim setelah commit supaya tidak ada pemberitahuan untuk penetapan yang batal.
         foreach ($peserta as $p) {
@@ -328,7 +343,7 @@ class JadwalAsesmenController extends Controller
         $jadwal->loadMissing(['penugasan' => fn ($query) => $query->with('asesor')->withCount('peserta')]);
         $kendala = [];
 
-        if ($jadwal->tanggal->lt(today())) {
+        if ($jadwal->sudahLewat()) {
             $kendala[] = 'Tanggal uji sudah lewat; ubah tanggalnya lebih dulu.';
         }
 

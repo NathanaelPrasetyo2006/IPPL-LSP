@@ -108,7 +108,8 @@ export default function ShowPelaksanaan({ jadwal, akses, kelompok, peserta, reka
     ];
 
     // Hanya pada hari pelaksanaan data berubah dari perangkat lain.
-    usePoll(INTERVAL_SEGAR_MS, { only: ['peserta', 'kelompok', 'rekap', 'diperbarui'] }, { autoStart: akses.bisa_pindai });
+    // `akses` ikut disegarkan supaya pemindai tertutup sendiri begitu hari pelaksanaan berganti.
+    usePoll(INTERVAL_SEGAR_MS, { only: ['peserta', 'kelompok', 'rekap', 'diperbarui', 'akses'] }, { autoStart: akses.bisa_pindai });
 
     // ---- Pindai QR ----
     const [hasil, setHasil] = useState<(HasilPeriksaQr & { kode: string }) | null>(null);

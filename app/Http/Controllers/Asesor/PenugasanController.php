@@ -31,7 +31,7 @@ class PenugasanController extends Controller
             ->withCount('peserta')
             ->get()
             // Yang perlu direspons di atas, lalu jadwal terdekat.
-            ->sortBy(fn (PenugasanAsesor $p) => [$p->isMenunggu() ? 0 : 1, $p->jadwal->tanggal->lt(today()) ? 1 : 0, $p->jadwal->tanggal->timestamp])
+            ->sortBy(fn (PenugasanAsesor $p) => [$p->isMenunggu() ? 0 : 1, $p->jadwal->sudahLewat() ? 1 : 0, $p->jadwal->tanggal->timestamp])
             ->map(fn (PenugasanAsesor $p) => [
                 ...JadwalPresenter::penugasan($p),
                 'jadwal' => JadwalPresenter::jadwal($p->jadwal),
@@ -144,7 +144,7 @@ class PenugasanController extends Controller
         return match (true) {
             ! $penugasan->isMenunggu() => 'Penawaran ini sudah direspons atau dibatalkan.',
             ! $penugasan->jadwal->isDraf() => 'Jadwal ini sudah ditetapkan.',
-            $penugasan->jadwal->tanggal->lt(today()) => 'Tanggal uji pada penawaran ini sudah lewat.',
+            $penugasan->jadwal->sudahLewat() => 'Tanggal uji pada penawaran ini sudah lewat.',
             default => null,
         };
     }

@@ -35,16 +35,22 @@ class TerapkanPeranAkunUji
     }
 
     /**
+     * Peran yang lolos semua middleware role: pada route. Route bisa bertumpuk, mis. grup
+     * role:admin,asesor ditambah role:admin di route-nya, sehingga yang berlaku hanya irisannya.
+     *
      * @return list<string>
      */
     private function peranRoute(Request $request): array
     {
+        $diizinkan = null;
+
         foreach ($request->route()?->gatherMiddleware() ?? [] as $middleware) {
             if (is_string($middleware) && str_starts_with($middleware, 'role:')) {
-                return explode(',', substr($middleware, 5));
+                $peran = explode(',', substr($middleware, 5));
+                $diizinkan = $diizinkan === null ? $peran : array_values(array_intersect($diizinkan, $peran));
             }
         }
 
-        return [];
+        return $diizinkan ?? [];
     }
 }

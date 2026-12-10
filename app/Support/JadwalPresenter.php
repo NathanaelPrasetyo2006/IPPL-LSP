@@ -34,7 +34,7 @@ class JadwalPresenter
             'kuota' => $j->kuota,
             'status' => $j->status->value,
             'ditetapkan_pada' => $j->ditetapkan_pada?->locale('id')->translatedFormat('d M Y H:i'),
-            'sudah_lewat' => $j->tanggal->lt(today()),
+            'sudah_lewat' => $j->sudahLewat(),
         ];
     }
 

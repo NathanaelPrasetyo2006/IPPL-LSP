@@ -116,7 +116,7 @@ class TukController extends Controller
 
         $jadwal = JadwalAsesmen::query()
             ->where('id_tuk', $tuk->id_tuk)
-            ->whereDate('tanggal', '>=', today())
+            ->whereDate('tanggal', '>=', JadwalAsesmen::hariIni())
             ->with([
                 'skema',
                 'penugasan' => fn ($query) => $query->whereIn('status', StatusPenugasan::aktif())->with('asesor.user'),

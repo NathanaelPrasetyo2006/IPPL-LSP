@@ -24,7 +24,7 @@ class JadwalAsesmenRequest extends FormRequest
             'id_skema' => ['required', 'integer', Rule::in($periode?->skema()->pluck('skema_sertifikasi.id_skema')->all() ?? [])],
             'id_tuk' => ['required', 'integer', Rule::in($periode?->lokasiSkema($idSkema)->pluck('id_tuk')->all() ?? [])],
             // Jadwal yang sudah ditawarkan ke asesor tidak bisa diubah tanggalnya, jadi aturan "mulai hari ini" tidak berlaku lagi.
-            'tanggal' => ['required', 'date', ...($this->identitasTerkunci() ? [] : ['after_or_equal:today'])],
+            'tanggal' => ['required', 'date', ...($this->identitasTerkunci() ? [] : ['after_or_equal:'.JadwalAsesmen::hariIni()->toDateString()])],
             'jam_mulai' => ['required', 'date_format:H:i'],
             'jam_selesai' => ['required', 'date_format:H:i', 'after:jam_mulai'],
             'kuota' => ['required', 'integer', 'min:1', 'max:500'],
