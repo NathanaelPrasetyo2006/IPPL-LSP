@@ -213,6 +213,21 @@ class PermohonanSertifikasi extends Model
     }
 
     /**
+     * Peserta ini terjadwal (jadwal definitif) di TUK tempat petugas bertugas, mis. supaya petugas
+     * bisa mencocokkan pas foto saat presensi.
+     */
+    public function dipresensiOleh(?PetugasTuk $petugas): bool
+    {
+        if ($petugas === null) {
+            return false;
+        }
+
+        $jadwal = $this->pesertaJadwal()->with('jadwal')->first()?->jadwal;
+
+        return $jadwal !== null && $jadwal->isDefinitif() && $jadwal->id_tuk === $petugas->id_tuk;
+    }
+
+    /**
      * Peserta yang lolos APL-01 boleh membuka formulir asesmen mandiri.
      */
     public function bisaIsiApl02(): bool

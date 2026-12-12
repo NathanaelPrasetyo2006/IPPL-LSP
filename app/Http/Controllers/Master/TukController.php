@@ -168,6 +168,13 @@ class TukController extends Controller
             return back()->with('error', "Lokasi TUK ini masih dipakai {$jadwalMendatang} jadwal asesmen mendatang. Pindahkan atau hapus jadwal tersebut sebelum menghapus TUK.");
         }
 
+        // Petugas yang tertinggal di TUK terhapus tidak lagi bisa membuka jadwal mana pun.
+        $petugas = $tuk->petugas()->count();
+
+        if ($petugas > 0) {
+            return back()->with('error', "Lokasi TUK ini masih memiliki {$petugas} akun petugas TUK. Pindahkan petugas ke TUK lain atau hapus akunnya sebelum menghapus TUK.");
+        }
+
         $tuk->delete();
 
         return to_route('master.tuk.index')

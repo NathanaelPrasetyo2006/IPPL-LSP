@@ -12,11 +12,13 @@ use App\Models\PenugasanAsesor;
 use App\Models\PeriodePendaftaran;
 use App\Models\PermohonanSertifikasi;
 use App\Models\PesertaJadwal;
+use App\Models\PetugasTuk;
 use App\Models\SkemaSertifikasi;
 use App\Models\Tuk;
 use App\Models\User;
 use App\Notifications\JadwalAsesmenDefinitif;
 use App\Notifications\RuangKelompokDiperbarui;
+use App\Support\AksesPelaksanaan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -36,6 +38,9 @@ beforeEach(function () {
     // Nama sengaja tidak urut abjad dengan urutan pembuatan, untuk menguji penomoran kelompok.
     $this->asesor = Asesor::factory()->create(['nama' => 'Budi Santoso', 'id_user' => User::factory()->asesor()]);
     $this->asesorLain = Asesor::factory()->create(['nama' => 'Ani Wijaya', 'id_user' => User::factory()->asesor()]);
+
+    // Petugas yang memindai E-ID Card di TUK ini.
+    $this->petugas = PetugasTuk::factory()->create(['nama' => 'Rina Petugas', 'id_tuk' => $this->tuk->id_tuk]);
 });
 
 /**
@@ -113,7 +118,7 @@ function isiQr(PermohonanSertifikasi $permohonan): string
     return $permohonan->kartuPeserta->urlVerifikasi();
 }
 
-test('end to end: schedule, group allocation, QR attendance, and assessor access to the participant', function () {
+test('end to end: schedule, group allocation, QR attendance by the TUK officer, and live monitoring', function () {
     $tanggal = today()->addDays(7);
     $citra = pesertaPelaksanaan($this, 'Citra Lestari');
     $dedi = pesertaPelaksanaan($this, 'Dedi Kurniawan');
@@ -149,8 +154,9 @@ test('end to end: schedule, group allocation, QR attendance, and assessor access
         ['id_permohonan' => $eka->id_permohonan, 'id_penugasan' => $ani->id_penugasan],
     ]])->assertSessionHasNoErrors();
 
-    // Sebelum ditetapkan, asesor belum bisa membuka pelaksanaan maupun APL-02 pesertanya.
+    // Sebelum ditetapkan, asesor dan petugas TUK belum bisa membuka pelaksanaan.
     $this->actingAs($this->asesor->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertNotFound();
+    $this->actingAs($this->petugas->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertNotFound();
     $this->actingAs($this->asesor->user)->get("/asesor/peserta/{$citra->ulid}/apl-02")->assertNotFound();
 
     $this->actingAs($this->admin)->post("/penjadwalan/jadwal/{$jadwal->ulid}/tetapkan")->assertSessionHas('success');
@@ -173,22 +179,37 @@ test('end to end: schedule, group allocation, QR attendance, and assessor access
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('sertifikasi/apl-02')->where('mode', 'asesor'));
 
-    // 5. Hari pelaksanaan: asesor Budi membuka halaman presensi (hanya kelompoknya).
+    // 5. Hari pelaksanaan: petugas TUK membuka halaman presensi untuk semua kelompok.
     $this->travelTo(Carbon::parse($tanggal->toDateString().' 07:30', JadwalAsesmen::zonaLokal()));
 
-    $this->actingAs($this->asesor->user)->get("/pelaksanaan/{$jadwal->ulid}")
+    $this->actingAs($this->petugas->user)->get("/pelaksanaan/{$jadwal->ulid}")
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('pelaksanaan/show')
+            ->where('akses.peran', 'petugas_tuk')
             ->where('akses.bisa_pindai', true)
+            ->where('akses.bisa_catat_manual', true)
+            ->where('akses.bisa_ekspor', false)
+            ->has('kelompok', 2)
+            ->has('peserta', 3)
+            ->where('peserta.0.apl02_url', null)
+            ->where('rekap.belum', 3));
+
+    // Asesor Budi hanya memantau kelompoknya, tanpa pemindai.
+    $this->actingAs($this->asesor->user)->get("/pelaksanaan/{$jadwal->ulid}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('akses.bisa_pindai', false)
+            ->where('akses.bisa_catat_manual', false)
+            ->where('akses.pantau_langsung', true)
+            ->where('akses.alasan_ditutup', AksesPelaksanaan::PESAN_ASESOR)
             ->where('akses.kelompok_saya', 'Kelompok 2')
             ->has('kelompok', 1)
             ->has('peserta', 2)
-            ->where('peserta.0.nama', 'Citra Lestari')
-            ->where('rekap.belum', 2));
+            ->where('peserta.0.nama', 'Citra Lestari'));
 
-    // 6. Pindai QR E-ID Card Citra: valid, identitas tampil.
-    $this->actingAs($this->asesor->user)
+    // 6. Petugas memindai QR E-ID Card Citra: valid, identitas dan kelompoknya tampil.
+    $this->actingAs($this->petugas->user)
         ->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($citra)])
         ->assertOk()
         ->assertJsonPath('hasil', 'valid')
@@ -197,26 +218,36 @@ test('end to end: schedule, group allocation, QR attendance, and assessor access
         ->assertJsonPath('peserta.ruang', 'Lab Komputer 1');
 
     // 7. Identitas cocok: catat hadir.
-    $this->actingAs($this->asesor->user)
+    $this->actingAs($this->petugas->user)
         ->post(urlPresensi($jadwal, $citra), ['status' => 'hadir', 'metode' => 'scan_qr', 'kode' => isiQr($citra)])
         ->assertSessionHas('success', 'Citra Lestari tercatat hadir pukul '.trim('07.30 '.JadwalAsesmen::zonaWaktu()).'.');
 
     $catatan = $citra->pesertaJadwal->fresh();
     expect($catatan->status_kehadiran)->toBe(StatusKehadiran::Hadir)
         ->and($catatan->metode_presensi)->toBe(MetodePresensi::ScanQr)
-        ->and($catatan->id_pencatat_presensi)->toBe($this->asesor->user->id_user);
+        ->and($catatan->id_pencatat_presensi)->toBe($this->petugas->user->id_user);
 
     // 8. Pemindaian ulang memberi tahu sudah hadir.
-    $this->actingAs($this->asesor->user)
+    $this->actingAs($this->petugas->user)
         ->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($citra)])
         ->assertJsonPath('hasil', 'sudah_hadir');
 
-    // 9. Admin melihat rekap seluruh kelompok secara langsung.
+    // 9. Admin memantau rekap seluruh kelompok secara langsung, tanpa pemindai, dan bisa mengekspor.
     $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")
         ->assertInertia(fn (Assert $page) => $page
+            ->where('akses.bisa_pindai', false)
+            ->where('akses.bisa_catat_manual', false)
+            ->where('akses.pantau_langsung', true)
+            ->where('akses.bisa_ekspor', true)
+            ->where('akses.tanpa_petugas', false)
             ->has('kelompok', 2)
             ->has('peserta', 3)
+            ->where('peserta.0.pencatat', null)
             ->where('rekap', ['total' => 3, 'hadir' => 1, 'tidak_hadir' => 0, 'belum' => 2]));
+
+    // Asesor melihat siapa yang mencatat kehadiran pesertanya.
+    $this->actingAs($this->asesor->user)->get("/pelaksanaan/{$jadwal->ulid}")
+        ->assertInertia(fn (Assert $page) => $page->where('peserta.0.kehadiran', 'hadir')->where('peserta.0.pencatat', 'Rina Petugas'));
 
     // 10. Asesi melihat kelompok dan kehadirannya.
     $this->actingAs($citra->dataDiri->user)->get("/sertifikasi/permohonan/{$citra->ulid}")
@@ -230,7 +261,9 @@ test('end to end: schedule, group allocation, QR attendance, and assessor access
     $this->travelTo($tanggal->copy()->addDay());
 
     $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")
-        ->assertInertia(fn (Assert $page) => $page->where('rekap', ['total' => 3, 'hadir' => 1, 'tidak_hadir' => 2, 'belum' => 0]));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('akses.pantau_langsung', false)
+            ->where('rekap', ['total' => 3, 'hadir' => 1, 'tidak_hadir' => 2, 'belum' => 0]));
 });
 
 test('a typed card number or a bare verification code is accepted as fallback', function () {
@@ -238,7 +271,7 @@ test('a typed card number or a bare verification code is accepted as fallback', 
     $kartu = $peserta['citra']->kartuPeserta;
 
     foreach ([$kartu->nomor, strtolower($kartu->nomor), $kartu->kode_verifikasi, "https://lsp.lain.test/kartu-peserta/{$kartu->kode_verifikasi}"] as $kode) {
-        $this->actingAs($this->asesor->user)
+        $this->actingAs($this->petugas->user)
             ->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => $kode])
             ->assertJsonPath('hasil', 'valid');
     }
@@ -251,52 +284,61 @@ test('invalid scans are rejected with a clear reason', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
 
     // Bukan QR E-ID Card.
-    $this->actingAs($this->admin)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => 'https://example.com'])
-        ->assertJsonPath('hasil', 'ditolak');
-
-    // Peserta jadwal lain.
-    $lain = pesertaPelaksanaan($this, 'Fajar Nugroho');
-    $this->actingAs($this->admin)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($lain)])
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => 'https://example.com'])
         ->assertJsonPath('hasil', 'ditolak')
-        ->assertJsonPath('peserta.nama', 'Fajar Nugroho');
+        ->assertJsonPath('peserta', null);
+
+    // Peserta yang salah masuk jadwal lain di TUK yang sama diarahkan ke jadwalnya.
+    [$jadwalSiang, $pesertaSiang] = jadwalDefinitif($this, ['tanggal' => today(), 'jam_mulai' => '13:00', 'jam_selesai' => '16:00']);
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($pesertaSiang['citra'])])
+        ->assertJsonPath('hasil', 'ditolak')
+        ->assertJsonPath('peserta.nama', 'Citra Lestari')
+        ->assertJson(fn ($json) => $json->where('pesan', fn (string $pesan) => str_contains($pesan, '13.00'))->etc());
 
     // Akun peserta dinonaktifkan admin: kartu tidak berlaku.
     $peserta['dedi']->dataDiri->user->forceFill(['nonaktif_pada' => now(), 'dinonaktifkan_oleh' => $this->admin->id_user])->save();
-    $this->actingAs($this->admin)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['dedi'])])
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['dedi'])])
         ->assertJsonPath('hasil', 'ditolak')
         ->assertJson(fn ($json) => $json->where('pesan', fn (string $pesan) => str_contains($pesan, 'tidak berlaku'))->etc());
 
     // Hadir pun tidak bisa dicatat manual untuk kartu yang tidak berlaku.
-    $this->actingAs($this->admin)->post(urlPresensi($jadwal, $peserta['dedi']), ['status' => 'hadir', 'metode' => 'manual'])
+    $this->actingAs($this->petugas->user)->post(urlPresensi($jadwal, $peserta['dedi']), ['status' => 'hadir', 'metode' => 'manual'])
         ->assertSessionHas('error');
     expect($peserta['dedi']->pesertaJadwal->fresh()->status_kehadiran)->toBeNull();
 
-    $this->actingAs($this->admin)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", [])->assertJsonValidationErrors('kode');
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", [])->assertJsonValidationErrors('kode');
+
+    expect($jadwalSiang->id_jadwal)->not->toBe($jadwal->id_jadwal);
 });
 
-test('assessors cannot enumerate card numbers to learn about candidates outside the schedule', function () {
+test('officers cannot enumerate card numbers to learn about candidates outside their schedules', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
     $lain = pesertaPelaksanaan($this, 'Fajar Nugroho');
     $lain->dataDiri->user->forceFill(['nonaktif_pada' => now(), 'dinonaktifkan_oleh' => $this->admin->id_user])->save();
 
+    // Peserta jadwal definitif di TUK lain.
+    $tukLain = Tuk::factory()->create();
+    [, $pesertaTukLain] = jadwalDefinitif($this, ['id_tuk' => $tukLain->id_tuk, 'tanggal' => today()]);
+
     $jawaban = collect([
-        $lain->kartuPeserta->nomor,                // kartu asesi di luar jadwal (juga tidak berlaku)
+        $lain->kartuPeserta->nomor,                 // kartu asesi di luar jadwal (juga tidak berlaku)
         isiQr(pesertaPelaksanaan($this, 'Gita')),   // kartu asesi lain yang berlaku, belum dijadwalkan
+        isiQr($pesertaTukLain['eka']),              // kartu peserta jadwal di TUK lain
         'EID-2026-99999',                           // nomor kartu yang tidak ada
-    ])->map(fn (string $kode) => $this->actingAs($this->asesor->user)
+    ])->map(fn (string $kode) => $this->actingAs($this->petugas->user)
         ->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => $kode])
         ->assertOk()
         ->json());
 
-    // Ketiganya dijawab sama persis: tidak ada identitas, alasan, maupun jadwal lain yang bocor.
+    // Semuanya dijawab sama persis: tidak ada identitas, alasan, maupun jadwal lain yang bocor.
     expect($jawaban->unique()->count())->toBe(1)
         ->and($jawaban->first()['hasil'])->toBe('ditolak')
         ->and($jawaban->first()['peserta'])->toBeNull()
         ->and($jawaban->first()['pesan'])->not->toContain('Fajar');
 
-    // Kartu tidak berlaku milik peserta jadwal ini tetap dijelaskan, supaya asesor tahu harus menolak siapa.
+    // Kartu tidak berlaku milik peserta jadwal ini tetap dijelaskan, supaya petugas tahu harus menolak siapa.
     $peserta['dedi']->dataDiri->user->forceFill(['nonaktif_pada' => now(), 'dinonaktifkan_oleh' => $this->admin->id_user])->save();
-    $this->actingAs($this->asesor->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['dedi'])])
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['dedi'])])
         ->assertJsonPath('hasil', 'ditolak')
         ->assertJsonPath('peserta.nama', 'Dedi Kurniawan');
 });
@@ -314,10 +356,10 @@ test('attendance follows the calendar day at the test site even when the server 
 
         expect($jadwal->presensiDibuka())->toBeTrue();
 
-        $this->actingAs($this->asesor->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
+        $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
             ->assertJsonPath('hasil', 'valid');
 
-        $this->actingAs($this->asesor->user)
+        $this->actingAs($this->petugas->user)
             ->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'hadir', 'metode' => 'scan_qr', 'kode' => isiQr($peserta['citra'])])
             ->assertSessionHas('success', 'Citra Lestari tercatat hadir pukul 07.30 WITA.');
 
@@ -332,23 +374,31 @@ test('attendance follows the calendar day at the test site even when the server 
     }
 });
 
-test('an assessor is redirected for participants of another group, while admin can record everyone', function () {
+test('the TUK officer records every group, while assessors only watch and the admin cannot scan', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
-    PenugasanAsesor::query()->where('id_asesor', $this->asesorLain->id_asesor)->update(['ruang_kelompok' => 'Lab Komputer 3']);
+    $qrEka = ['status' => 'hadir', 'metode' => 'scan_qr', 'kode' => isiQr($peserta['eka'])];
 
-    // Eka anggota kelompok Ani; Budi hanya diberi arahan.
-    $this->actingAs($this->asesor->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['eka'])])
-        ->assertJsonPath('hasil', 'kelompok_lain')
-        ->assertJsonPath('peserta.ruang', 'Lab Komputer 3')
-        ->assertJsonMissingPath('peserta.foto_url');
+    // Eka anggota kelompok Ani; petugas TUK tetap bisa mencatatnya.
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['eka'])])
+        ->assertJsonPath('hasil', 'valid')
+        ->assertJsonPath('peserta.asesor', 'Ani Wijaya');
 
+    // Asesor tidak bisa memindai maupun mencatat, termasuk untuk kelompoknya sendiri.
+    $this->actingAs($this->asesor->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])->assertForbidden();
     $this->actingAs($this->asesor->user)
-        ->post(urlPresensi($jadwal, $peserta['eka']), ['status' => 'hadir', 'metode' => 'scan_qr', 'kode' => isiQr($peserta['eka'])])
-        ->assertNotFound();
+        ->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'hadir', 'metode' => 'manual'])
+        ->assertForbidden();
+    $this->actingAs($this->asesor->user)->delete(urlPresensi($jadwal, $peserta['citra']))->assertForbidden();
 
-    $this->actingAs($this->admin)
-        ->post(urlPresensi($jadwal, $peserta['eka']), ['status' => 'hadir', 'metode' => 'scan_qr', 'kode' => isiQr($peserta['eka'])])
-        ->assertSessionHas('success');
+    // Admin tidak memindai; pada hari H pencatatan manual pun diserahkan ke petugas.
+    $this->actingAs($this->admin)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['eka'])])->assertForbidden();
+    $this->actingAs($this->admin)->post(urlPresensi($jadwal, $peserta['eka']), $qrEka)
+        ->assertSessionHas('error', AksesPelaksanaan::PESAN_ADMIN_PINDAI);
+    $this->actingAs($this->admin)->post(urlPresensi($jadwal, $peserta['eka']), ['status' => 'hadir', 'metode' => 'manual'])
+        ->assertSessionHas('error');
+    expect($peserta['eka']->pesertaJadwal->fresh()->status_kehadiran)->toBeNull();
+
+    $this->actingAs($this->petugas->user)->post(urlPresensi($jadwal, $peserta['eka']), $qrEka)->assertSessionHas('success');
 
     expect($peserta['eka']->pesertaJadwal->fresh()->sudahHadir())->toBeTrue();
 });
@@ -356,15 +406,15 @@ test('an assessor is redirected for participants of another group, while admin c
 test('the scanned code must belong to the participant being recorded', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
 
-    $this->actingAs($this->asesor->user)
+    $this->actingAs($this->petugas->user)
         ->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'hadir', 'metode' => 'scan_qr', 'kode' => isiQr($peserta['dedi'])])
         ->assertSessionHas('error');
 
-    $this->actingAs($this->asesor->user)
+    $this->actingAs($this->petugas->user)
         ->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'hadir', 'metode' => 'scan_qr'])
         ->assertSessionHasErrors('kode');
 
-    $this->actingAs($this->asesor->user)
+    $this->actingAs($this->petugas->user)
         ->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'tidak_hadir', 'metode' => 'scan_qr', 'kode' => isiQr($peserta['citra'])])
         ->assertSessionHasErrors('metode');
 
@@ -375,7 +425,7 @@ test('absence can be recorded manually and a mistaken record can be undone', fun
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
     $url = urlPresensi($jadwal, $peserta['dedi']);
 
-    $this->actingAs($this->asesor->user)->post($url, ['status' => 'tidak_hadir', 'metode' => 'manual', 'keterangan' => ' Sakit '])
+    $this->actingAs($this->petugas->user)->post($url, ['status' => 'tidak_hadir', 'metode' => 'manual', 'keterangan' => ' Sakit '])
         ->assertSessionHas('success');
 
     $catatan = $peserta['dedi']->pesertaJadwal->fresh();
@@ -384,59 +434,121 @@ test('absence can be recorded manually and a mistaken record can be undone', fun
         ->and($catatan->keterangan_presensi)->toBe('Sakit');
 
     // Ternyata datang terlambat: koreksi menjadi hadir.
-    $this->actingAs($this->asesor->user)->post($url, ['status' => 'hadir', 'metode' => 'manual'])->assertSessionHas('success');
+    $this->actingAs($this->petugas->user)->post($url, ['status' => 'hadir', 'metode' => 'manual'])->assertSessionHas('success');
     expect($catatan->fresh()->status_kehadiran)->toBe(StatusKehadiran::Hadir);
 
-    $this->actingAs($this->asesor->user)->delete($url)->assertSessionHas('success');
+    $this->actingAs($this->petugas->user)->delete($url)->assertSessionHas('success');
     expect($catatan->fresh()->status_kehadiran)->toBeNull()
         ->and($catatan->fresh()->id_pencatat_presensi)->toBeNull();
 
-    $this->actingAs($this->asesor->user)->delete($url)->assertSessionHas('error');
+    $this->actingAs($this->petugas->user)->delete($url)->assertSessionHas('error');
 });
 
-test('attendance is only open on the day of the assessment', function () {
+test('attendance is only open on the day of the assessment, and the admin corrects it afterwards', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this);
     $url = urlPresensi($jadwal, $peserta['citra']);
 
     // Sebelum hari H.
-    $this->actingAs($this->asesor->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
         ->assertJsonPath('hasil', 'ditolak');
+    $this->actingAs($this->petugas->user)->post($url, ['status' => 'hadir', 'metode' => 'manual'])->assertSessionHas('error');
     $this->actingAs($this->admin)->post($url, ['status' => 'hadir', 'metode' => 'manual'])->assertSessionHas('error');
 
-    // Setelah hari H: pindaian dan asesor ditutup, admin masih bisa mengoreksi dari daftar.
+    // Setelah hari H: petugas ditutup, admin masih bisa mengoreksi dari daftar (mis. daftar hadir kertas).
     $this->travelTo($jadwal->tanggal->copy()->addDay());
 
-    $this->actingAs($this->admin)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
         ->assertJsonPath('hasil', 'ditolak');
-    $this->actingAs($this->asesor->user)->post($url, ['status' => 'hadir', 'metode' => 'manual'])->assertSessionHas('error');
+    $this->actingAs($this->petugas->user)->post($url, ['status' => 'hadir', 'metode' => 'manual'])->assertSessionHas('error');
+
+    $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")
+        ->assertInertia(fn (Assert $page) => $page->where('akses.bisa_catat_manual', true)->where('akses.bisa_pindai', false));
     $this->actingAs($this->admin)->post($url, ['status' => 'hadir', 'metode' => 'manual', 'keterangan' => 'Daftar hadir kertas'])
         ->assertSessionHas('success');
 
-    expect($peserta['citra']->pesertaJadwal->fresh()->sudahHadir())->toBeTrue();
+    expect($peserta['citra']->pesertaJadwal->fresh())
+        ->sudahHadir()->toBeTrue()
+        ->id_pencatat_presensi->toBe($this->admin->id_user);
 });
 
-test('only the admin and assessors assigned to the schedule can open it', function () {
+test('only the admin, officers of the TUK, and assessors assigned to the schedule can open it', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
     $asesorLuar = Asesor::factory()->create(['id_user' => User::factory()->asesor()]);
+    $petugasLuar = PetugasTuk::factory()->create();
 
     $this->actingAs($asesorLuar->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertNotFound();
-    $this->actingAs($asesorLuar->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])->assertNotFound();
-    $this->actingAs($asesorLuar->user)->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'hadir', 'metode' => 'manual'])->assertNotFound();
     $this->actingAs($peserta['citra']->dataDiri->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertForbidden();
 
-    // Daftar pelaksanaan asesor hanya berisi jadwalnya sendiri.
+    // Petugas TUK lain tidak bisa membuka maupun mencatat presensi jadwal ini.
+    $this->actingAs($petugasLuar->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertNotFound();
+    $this->actingAs($petugasLuar->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])->assertNotFound();
+    $this->actingAs($petugasLuar->user)->post(urlPresensi($jadwal, $peserta['citra']), ['status' => 'hadir', 'metode' => 'manual'])->assertNotFound();
+
+    // Daftar pelaksanaan: asesor hanya jadwalnya, petugas hanya jadwal di TUK-nya.
     $this->actingAs($asesorLuar->user)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page->has('jadwal.data', 0));
+    $this->actingAs($petugasLuar->user)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page->has('jadwal.data', 0));
     $this->actingAs($this->asesor->user)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page
         ->has('jadwal.data', 1)
         ->where('jadwal.data.0.hari_ini', true)
         ->where('jadwal.data.0.rekap.total', 2));
-    $this->actingAs($this->admin)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page->where('jadwal.data.0.rekap.total', 3));
+    $this->actingAs($this->petugas->user)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page
+        ->where('tuk_saya', 'TUK Sewaktu Makassar')
+        ->has('jadwal.data', 1)
+        ->where('jadwal.data.0.rekap.total', 3));
+    $this->actingAs($this->admin)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page
+        ->where('jadwal.data.0.rekap.total', 3)
+        ->where('jadwal.data.0.tanpa_petugas', false));
 
     // Jadwal draf belum bisa dilaksanakan.
     $draf = JadwalAsesmen::create([...$jadwal->only(['id_periode', 'id_skema', 'id_tuk', 'jam_mulai', 'jam_selesai', 'kuota']), 'tanggal' => today()->addDays(20), 'status' => StatusJadwal::Draf]);
     PenugasanAsesor::tawarkan($draf, $this->asesor)->terima();
     $this->actingAs($this->asesor->user)->get("/pelaksanaan/{$draf->ulid}")->assertNotFound();
+    $this->actingAs($this->petugas->user)->get("/pelaksanaan/{$draf->ulid}")->assertNotFound();
     $this->actingAs($this->admin)->get("/pelaksanaan/{$draf->ulid}")->assertRedirect("/penjadwalan/jadwal/{$draf->ulid}");
+});
+
+test('the admin is warned when the TUK of a schedule has no active officer', function () {
+    [$jadwal] = jadwalDefinitif($this, ['tanggal' => today()->addDay()]);
+
+    $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")->assertInertia(fn (Assert $page) => $page->where('akses.tanpa_petugas', false));
+
+    // Petugas satu-satunya dinonaktifkan: TUK dianggap tanpa petugas.
+    $this->petugas->user->forceFill(['nonaktif_pada' => now(), 'dinonaktifkan_oleh' => $this->admin->id_user])->save();
+
+    $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")->assertInertia(fn (Assert $page) => $page->where('akses.tanpa_petugas', true));
+    $this->actingAs($this->admin)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page->where('jadwal.data.0.tanpa_petugas', true));
+    $this->actingAs($this->admin)->get('/master/petugas-tuk')->assertInertia(fn (Assert $page) => $page
+        ->has('tuk_kekurangan', 1)
+        ->where('tuk_kekurangan.0.nama', 'TUK Sewaktu Makassar'));
+
+    // Petugas yang belum mengaktifkan akunnya juga belum dihitung.
+    PetugasTuk::factory()->create(['id_tuk' => $this->tuk->id_tuk, 'id_user' => User::factory()->petugasTuk()->unverified()]);
+    $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")->assertInertia(fn (Assert $page) => $page->where('akses.tanpa_petugas', true));
+
+    // Petugas dari TUK lain dipindahkan untuk menutup kekurangan.
+    $cadangan = PetugasTuk::factory()->create();
+    $cadangan->update(['id_tuk' => $this->tuk->id_tuk]);
+    $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")->assertInertia(fn (Assert $page) => $page->where('akses.tanpa_petugas', false));
+});
+
+test('the TUK officer can open only the photo of participants at their TUK', function () {
+    Storage::fake('local');
+    [, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
+    $citra = $peserta['citra'];
+
+    Storage::disk('local')->put("asesi/{$citra->dataDiri->kode_asesi}/pas_foto.jpg", 'foto');
+    Storage::disk('local')->put("asesi/{$citra->dataDiri->kode_asesi}/ktp.jpg", 'ktp');
+    $citra->dataDiri->update(['file_pas_foto' => "asesi/{$citra->dataDiri->kode_asesi}/pas_foto.jpg", 'file_ktp' => "asesi/{$citra->dataDiri->kode_asesi}/ktp.jpg"]);
+
+    $this->actingAs($this->petugas->user)->get("/dokumen/permohonan/{$citra->ulid}/pas_foto")->assertOk();
+    $this->actingAs($this->petugas->user)->get("/dokumen/permohonan/{$citra->ulid}/ktp")->assertForbidden();
+    $this->actingAs(PetugasTuk::factory()->create()->user)->get("/dokumen/permohonan/{$citra->ulid}/pas_foto")->assertForbidden();
+
+    // Peserta yang belum dijadwalkan.
+    $this->actingAs($this->petugas->user)->get('/dokumen/permohonan/'.pesertaPelaksanaan($this, 'Gita')->ulid.'/pas_foto')->assertForbidden();
+
+    // APL-02 hanya untuk admin dan asesor penilainya.
+    $this->actingAs($this->petugas->user)->get("/asesor/peserta/{$citra->ulid}/apl-02")->assertForbidden();
 });
 
 test('assessors can access the APL-02 and photo of their own participants only', function () {

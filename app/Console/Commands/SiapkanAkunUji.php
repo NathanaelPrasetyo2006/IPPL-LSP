@@ -5,6 +5,8 @@ namespace App\Console\Commands;
 use App\Enums\UserRole;
 use App\Models\Asesor;
 use App\Models\DataDiri;
+use App\Models\PetugasTuk;
+use App\Models\Tuk;
 use App\Models\User;
 use App\Support\AkunUji;
 use Illuminate\Console\Command;
@@ -15,7 +17,7 @@ class SiapkanAkunUji extends Command
 {
     protected $signature = 'akun-uji:siapkan';
 
-    protected $description = 'Siapkan akun AKUN_UJI_EMAIL beserta data asesor dan asesinya';
+    protected $description = 'Siapkan akun AKUN_UJI_EMAIL beserta data asesor, petugas TUK, dan asesinya';
 
     public function handle(): int
     {
@@ -48,7 +50,16 @@ class SiapkanAkunUji extends Command
 
             Asesor::query()->firstOrCreate(['id_user' => $user->id_user], ['nama' => 'Asesor Uji', 'no_reg' => "UJI-ASESOR-{$user->id_user}"]);
             DataDiri::query()->firstOrCreate(['id_user' => $user->id_user], ['nama_lengkap' => 'Asesi Uji', 'no_telp' => '081234567890']);
+
+            // Petugas TUK harus terikat ke satu TUK; TUK-nya bisa dipindah dari menu Akun Petugas TUK.
+            if (! PetugasTuk::query()->where('id_user', $user->id_user)->exists() && ($tuk = Tuk::query()->orderBy('id_tuk')->first())) {
+                PetugasTuk::create(['id_user' => $user->id_user, 'id_tuk' => $tuk->id_tuk, 'nama' => 'Petugas TUK Uji']);
+            }
         });
+
+        if (! PetugasTuk::query()->whereHas('user', fn ($q) => $q->where('email', $email))->exists()) {
+            $this->warn('Belum ada TUK, jadi peran Petugas TUK akun uji belum disiapkan. Tambahkan TUK lalu jalankan perintah ini lagi.');
+        }
 
         $this->info("Akun uji siap: {$email}");
 

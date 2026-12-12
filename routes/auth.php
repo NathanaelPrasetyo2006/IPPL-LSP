@@ -13,20 +13,26 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifikasiEmailController;
 use Illuminate\Support\Facades\Route;
 
-// Link aktivasi akun asesor dari email. Tidak dibatasi guest karena bisa saja dibuka
+// Link aktivasi akun asesor & petugas TUK dari email. Tidak dibatasi guest karena bisa saja dibuka
 // di browser yang sedang login sebagai admin; keabsahan dijamin tanda tangan URL.
 Route::get('asesor/verifikasi/{user}/{hash}', AsesorVerificationController::class)
     ->middleware('throttle:6,1')
+    ->defaults('peran', 'asesor')
     ->name('asesor.verifikasi');
 
+Route::get('petugas-tuk/verifikasi/{user}/{hash}', AsesorVerificationController::class)
+    ->middleware('throttle:6,1')
+    ->defaults('peran', 'petugas_tuk')
+    ->name('petugas-tuk.verifikasi');
+
 Route::middleware('guest')->group(function () {
-    // Registrasi mandiri hanya untuk asesi; akun admin & asesor dibuat oleh admin LSP.
+    // Registrasi mandiri hanya untuk asesi; akun admin, asesor, & petugas TUK dibuat oleh admin LSP.
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store']);
 
-    // Portal pemilihan peran, lalu formulir login per peran (admin, asesor, asesi).
+    // Portal pemilihan peran, lalu formulir login per peran (admin, asesor, petugas TUK, asesi).
     Route::get('login', [AuthenticatedSessionController::class, 'portal'])
         ->name('login');
 

@@ -21,15 +21,16 @@ use Illuminate\Validation\ValidationException;
  * Presensi peserta di TUK lewat QR E-ID Card.
  *
  * Alurnya dua langkah: periksa() memvalidasi kartu dan menampilkan identitas peserta (pas foto,
- * nama, kelompok) tanpa mengubah data; setelah petugas mencocokkan wajah peserta, store() mencatat
- * kehadirannya. Bila kamera bermasalah, kehadiran bisa dicatat manual dari daftar peserta.
+ * nama, kelompok, ruang) tanpa mengubah data; setelah petugas TUK mencocokkan wajah peserta, store()
+ * mencatat kehadirannya. Bila kamera bermasalah, kehadiran bisa dicatat manual dari daftar peserta.
+ * Pemindaian hanya oleh petugas TUK; admin LSP mengoreksi dari daftar setelah hari pelaksanaan lewat.
  */
 class PresensiController extends Controller
 {
-    private const BUKAN_PESERTA = 'E-ID Card tidak dikenali atau pemegangnya bukan peserta jadwal ini. Pastikan yang dipindai adalah QR pada E-ID Card, atau hubungi admin LSP.';
+    private const BUKAN_PESERTA = 'E-ID Card tidak dikenali atau pemegangnya bukan peserta jadwal ini. Pastikan yang dipindai adalah QR pada E-ID Card (atau ketik nomor kartunya, mis. EID-2026-00001), atau hubungi admin LSP.';
 
     /**
-     * Validasi hasil pindaian. Selalu 200 dengan `hasil`: valid | sudah_hadir | kelompok_lain | ditolak,
+     * Validasi hasil pindaian. Selalu 200 dengan `hasil`: valid | sudah_hadir | ditolak,
      * supaya pemindai bisa langsung lanjut ke kartu berikutnya tanpa menangani error HTTP.
      */
     public function periksa(Request $request, JadwalAsesmen $jadwal): JsonResponse
@@ -51,16 +52,16 @@ class PresensiController extends Controller
         $kartu = KartuPeserta::cariDariPindaian($data['kode']);
         $kartu?->load(['permohonan.dataDiri.user', 'permohonan.pesertaJadwal.jadwal.skema', 'permohonan.pesertaJadwal.jadwal.tuk']);
         $peserta = $kartu?->permohonan?->pesertaJadwal;
+        $jadwalLain = $peserta?->id_jadwal !== $jadwal->id_jadwal ? $peserta?->jadwal : null;
 
-        // Asesor hanya boleh tahu tentang pemegang kartu yang memang peserta jadwal ini. Kartu yang tidak
-        // dikenal dan kartu peserta lain dijawab sama persis, supaya nomor kartu yang berurutan tidak bisa
-        // dicoba satu per satu untuk mengumpulkan identitas dan jadwal asesi lain.
-        if ($peserta?->id_jadwal !== $jadwal->id_jadwal && ! $akses->isAdmin()) {
+        // Peserta yang salah masuk jadwal di TUK yang sama boleh diarahkan, karena petugas memang
+        // memegang jadwal itu juga. Selain itu, kartu yang tidak dikenal dan kartu peserta lain dijawab
+        // sama persis, supaya nomor kartu yang berurutan tidak bisa dicoba satu per satu untuk
+        // mengumpulkan identitas dan jadwal asesi lain.
+        $bisaDiarahkan = $jadwalLain?->isDefinitif() && $jadwalLain->id_tuk === $jadwal->id_tuk;
+
+        if ($peserta === null || ($jadwalLain !== null && ! $bisaDiarahkan)) {
             return $this->hasil('ditolak', self::BUKAN_PESERTA);
-        }
-
-        if ($kartu === null) {
-            return $this->hasil('ditolak', 'QR tidak dikenali sebagai E-ID Card peserta. Pastikan yang dipindai adalah QR pada E-ID Card, atau ketik nomor kartunya (mis. EID-2026-00001).');
         }
 
         $permohonan = $kartu->permohonan;
@@ -70,28 +71,14 @@ class PresensiController extends Controller
             return $this->hasil('ditolak', "E-ID Card {$kartu->nomor} tidak berlaku. {$alasan}", $identitas);
         }
 
-        // Sampai di sini hanya admin: rincian jadwal lain membantu mengarahkan peserta yang salah datang.
-        if ($peserta?->id_jadwal !== $jadwal->id_jadwal) {
-            $lain = $peserta?->jadwal;
-
-            return $this->hasil('ditolak', $lain?->isDefinitif()
-                ? "Peserta ini bukan peserta jadwal ini. Ia terjadwal pada {$lain->tanggalLengkap()}, {$lain->waktu()} di {$lain->tuk->nama} (skema {$lain->skema->judul})."
-                : 'Peserta ini tidak terdaftar pada jadwal ini.', $identitas);
+        if ($jadwalLain !== null) {
+            return $this->hasil('ditolak', "Peserta ini bukan peserta jadwal ini. Ia terjadwal pada {$jadwalLain->tanggalLengkap()}, {$jadwalLain->waktu()} (skema {$jadwalLain->skema->judul}). Arahkan peserta ke jadwal tersebut.", $identitas);
         }
 
         $peserta->load(PelaksanaanPresenter::RELASI_PESERTA)->setRelation('jadwal', $jadwal);
-        $penugasan = $peserta->penugasan->setRelation('jadwal', $jadwal);
 
-        if (! $akses->bolehMengelola($peserta)) {
-            $ruang = $penugasan->ruang() ? " di ruang {$penugasan->ruang()}" : '';
-
-            return $this->hasil('kelompok_lain', "Peserta ini anggota {$penugasan->namaKelompok()} (asesor {$penugasan->asesor->nama}){$ruang}. Arahkan peserta ke kelompoknya; presensinya dicatat asesor kelompok tersebut atau admin LSP.", [
-                ...$identitas,
-                'kelompok' => $penugasan->namaKelompok(),
-                'ruang' => $penugasan->ruang(),
-                'asesor' => $penugasan->asesor->nama,
-            ]);
-        }
+        // Petugas memegang semua kelompok jadwal di TUK-nya; ini hanya pengaman.
+        abort_unless($akses->bolehMengelola($peserta), 404);
 
         $detail = PelaksanaanPresenter::peserta($peserta, $akses, PelaksanaanPresenter::namaPencatat(collect([$peserta])));
 

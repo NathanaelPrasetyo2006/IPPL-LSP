@@ -71,6 +71,32 @@ function AsesorFigure() {
     );
 }
 
+function PetugasTukFigure() {
+    return (
+        <>
+            <Head
+                headset="#FB923C"
+                headsetDark="#C2410C"
+                hair={<path d="M39 46c-1-16 9-23 21-23s22 7 21 23c-4-6-11-9-21-9s-17 3-21 9Z" fill="#111827" />}
+            />
+            {/* Seragam abu-abu dengan rompi oranye bergaris reflektif */}
+            <path d="M12 124c0-25 20-38 48-38s48 13 48 38Z" fill="#475569" />
+            <path d="M52 87 60 99l8-12Z" fill={SKIN_SHADE} />
+            <path d="M30 96c5-5 11-8 18-9l6 37H24Z" fill="#F97316" />
+            <path d="M90 96c-5-5-11-8-18-9l-6 37h30Z" fill="#F97316" />
+            <path d="M27 108h25M68 108h25" stroke="#FEF08A" strokeWidth="3" strokeLinecap="round" />
+
+            {/* Pemindai QR genggam */}
+            <g transform="rotate(10 86 104)">
+                <rect x="76" y="90" width="20" height="30" rx="4" fill="#1F2937" />
+                <rect x="79" y="94" width="14" height="12" rx="1.5" fill="#E0F2FE" />
+                <path d="M81 97h3v3h-3ZM88 97h3v3h-3ZM81 102h3M88 103h3" stroke="#0F172A" strokeWidth="1.2" />
+                <path d="M80 92h12" stroke="#22C55E" strokeWidth="1.5" strokeLinecap="round" />
+            </g>
+        </>
+    );
+}
+
 function AsesiFigure() {
     return (
         <>
@@ -102,6 +128,7 @@ function AsesiFigure() {
 const FIGURES: Record<UserRole, () => React.JSX.Element> = {
     admin: AdminFigure,
     asesor: AsesorFigure,
+    petugas_tuk: PetugasTukFigure,
     asesi: AsesiFigure,
 };
 

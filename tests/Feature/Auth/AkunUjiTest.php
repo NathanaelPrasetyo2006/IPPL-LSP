@@ -3,6 +3,8 @@
 use App\Enums\UserRole;
 use App\Models\Asesor;
 use App\Models\DataDiri;
+use App\Models\PetugasTuk;
+use App\Models\Tuk;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Notification;
@@ -36,15 +38,20 @@ test('the test account can log in through every portal', function (string $role)
         ->where('auth.akun_uji', true));
 
     expect($user->fresh()->role)->toBe(UserRole::Admin);
-})->with(['admin', 'asesor', 'asesi']);
+})->with(['admin', 'asesor', 'petugas_tuk', 'asesi']);
 
 test('switching role opens the pages of each role', function () {
+    Tuk::factory()->create(['nama' => 'TUK Uji']);
     $user = siapkanAkunUji();
 
     $this->actingAs($user)->post('/akun-uji/peran/asesor')->assertRedirect(route('dashboard'));
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('auth.user.role', 'asesor')->where('auth.user.name', 'Asesor Uji'));
     $this->get('/asesor/biodata')->assertOk();
     $this->get('/asesor/penugasan')->assertOk();
+
+    $this->post('/akun-uji/peran/petugas_tuk');
+    $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('auth.user.role', 'petugas_tuk')->where('auth.user.name', 'Petugas TUK Uji'));
+    $this->get('/pelaksanaan')->assertOk()->assertInertia(fn ($page) => $page->where('tuk_saya', 'TUK Uji'));
 
     $this->post('/akun-uji/peran/asesi');
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('auth.user.role', 'asesi')->where('auth.user.name', 'Asesi Uji'));
@@ -122,7 +129,15 @@ test('the setup command is safe to run again and keeps existing data', function 
         ->and($segar->password)->toBe($hash)
         ->and($segar->isVerified())->toBeTrue()
         ->and(Asesor::query()->where('id_user', $user->id_user)->count())->toBe(1)
-        ->and(DataDiri::query()->where('id_user', $user->id_user)->sole()->nama_lengkap)->toBe('Nama Lama');
+        ->and(DataDiri::query()->where('id_user', $user->id_user)->sole()->nama_lengkap)->toBe('Nama Lama')
+        // Belum ada TUK, jadi data petugas TUK menyusul saat perintah dijalankan lagi.
+        ->and(PetugasTuk::query()->where('id_user', $user->id_user)->exists())->toBeFalse();
+
+    $tuk = Tuk::factory()->create();
+    $this->artisan('akun-uji:siapkan')->assertSuccessful();
+    $this->artisan('akun-uji:siapkan')->assertSuccessful();
+
+    expect(PetugasTuk::query()->where('id_user', $user->id_user)->sole()->id_tuk)->toBe($tuk->id_tuk);
 });
 
 test('the setup command requires the email to be configured', function () {

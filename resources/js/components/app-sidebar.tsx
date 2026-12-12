@@ -33,6 +33,11 @@ const mainNavItems: NavItem[] = [
                 roles: ['admin'],
             },
             {
+                title: 'Akun Petugas TUK',
+                url: '/master/petugas-tuk',
+                roles: ['admin'],
+            },
+            {
                 title: 'Akun Asesi',
                 url: '/master/asesi',
                 roles: ['admin'],
@@ -66,6 +71,12 @@ const mainNavItems: NavItem[] = [
         url: '/pelaksanaan',
         icon: ScanQrCode,
         roles: ['admin', 'asesor'],
+    },
+    {
+        title: 'Presensi Peserta',
+        url: '/pelaksanaan',
+        icon: ScanQrCode,
+        roles: ['petugas_tuk'],
     },
     {
         title: 'Penugasan',

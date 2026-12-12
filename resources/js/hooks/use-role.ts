@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/react';
 
 /**
  * Peran pengguna yang sedang login. Dipakai untuk menyembunyikan aksi kelola
- * dari asesor; batas akses sebenarnya tetap dijaga middleware `role` di server.
+ * dari peran selain admin; batas akses sebenarnya tetap dijaga middleware `role` di server.
  */
 export function useRole(): { role: UserRole; isAdmin: boolean } {
     const { auth } = usePage<SharedData>().props;

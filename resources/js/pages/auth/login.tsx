@@ -39,8 +39,8 @@ function LoginFooter({ role }: { role: UserRole }) {
 
     return (
         <p className="text-muted-foreground mt-6 border-t pt-4 text-center text-xs">
-            {role === 'asesor'
-                ? 'Akun asesor dibuat oleh admin LSP. Hubungi admin bila Anda belum menerima email dan password sementara.'
+            {role === 'asesor' || role === 'petugas_tuk'
+                ? `Akun ${role === 'asesor' ? 'asesor' : 'petugas TUK'} dibuat oleh admin LSP. Hubungi admin bila Anda belum menerima email dan password sementara.`
                 : 'Akun admin hanya dibuat oleh pengelola sistem LSP.'}
         </p>
     );

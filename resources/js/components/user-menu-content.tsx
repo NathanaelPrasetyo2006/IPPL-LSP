@@ -3,7 +3,7 @@ import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { type SharedData, type User, type UserRole } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Check, GraduationCap, LogOut, type LucideIcon, Settings, ShieldCheck, UserCheck } from 'lucide-react';
+import { Check, GraduationCap, LogOut, type LucideIcon, ScanQrCode, Settings, ShieldCheck, UserCheck } from 'lucide-react';
 
 interface UserMenuContentProps {
     user: User;
@@ -12,6 +12,7 @@ interface UserMenuContentProps {
 const PERAN_UJI: { role: UserRole; label: string; icon: LucideIcon }[] = [
     { role: 'admin', label: 'Admin LSP', icon: ShieldCheck },
     { role: 'asesor', label: 'Asesor', icon: UserCheck },
+    { role: 'petugas_tuk', label: 'Petugas TUK', icon: ScanQrCode },
     { role: 'asesi', label: 'Asesi', icon: GraduationCap },
 ];
 

@@ -12,7 +12,7 @@ interface RoleMeta {
     hoverClass: string;
 }
 
-export const ROLE_ORDER: UserRole[] = ['admin', 'asesor', 'asesi'];
+export const ROLE_ORDER: UserRole[] = ['admin', 'asesor', 'petugas_tuk', 'asesi'];
 
 export const ROLES: Record<UserRole, RoleMeta> = {
     admin: {
@@ -28,6 +28,13 @@ export const ROLES: Record<UserRole, RoleMeta> = {
         loginDescription: 'Gunakan email dan password yang diberikan admin LSP.',
         avatarClass: 'bg-sky-100 dark:bg-sky-500/15',
         hoverClass: 'hover:border-sky-400/70 focus-visible:border-sky-400/70 dark:hover:border-sky-500/50',
+    },
+    petugas_tuk: {
+        label: 'Petugas TUK',
+        summary: 'Pindai E-ID Card peserta untuk presensi di TUK.',
+        loginDescription: 'Gunakan email dan password yang diberikan admin LSP.',
+        avatarClass: 'bg-orange-100 dark:bg-orange-500/15',
+        hoverClass: 'hover:border-orange-400/70 focus-visible:border-orange-400/70 dark:hover:border-orange-500/50',
     },
     asesi: {
         label: 'Asesi',

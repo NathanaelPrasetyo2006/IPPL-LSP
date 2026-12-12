@@ -22,7 +22,7 @@ use Inertia\Response;
 
 /**
  * Pelaksanaan uji kompetensi di TUK: daftar jadwal definitif, kelompok asesmen, dan presensi peserta.
- * Admin melihat semua kelompok; asesor hanya kelompok yang ia nilai.
+ * Admin melihat semua jadwal, petugas TUK semua jadwal di TUK-nya, asesor hanya kelompok yang ia nilai.
  */
 class PelaksanaanAsesmenController extends Controller
 {
@@ -32,7 +32,10 @@ class PelaksanaanAsesmenController extends Controller
     {
         $user = $request->user();
         $admin = $user->role === UserRole::Admin;
+        $asesor = $user->role === UserRole::Asesor;
         $idAsesor = $user->asesor?->id_asesor;
+        // Petugas tanpa data petugas (mis. akun uji yang belum disiapkan) tidak melihat jadwal apa pun.
+        $idTuk = $user->role === UserRole::PetugasTuk ? ($user->petugasTuk?->id_tuk ?? 0) : null;
         $waktu = in_array($request->query('waktu'), self::WAKTU, true) ? $request->query('waktu') : null;
 
         // Asesor: hanya jadwal yang penugasannya ia terima, dan hitungan hanya untuk kelompoknya.
@@ -47,20 +50,20 @@ class PelaksanaanAsesmenController extends Controller
 
         $jadwal = JadwalAsesmen::query()
             ->where('status', StatusJadwal::Definitif)
-            ->when(! $admin, fn (Builder $query) => $query->whereHas(
-                'penugasan',
-                fn (Builder $q) => $q->where('id_asesor', $idAsesor)->where('status', StatusPenugasan::Diterima),
-            ))
+            ->when($asesor, $milikAsesor)
+            ->when($idTuk !== null, fn (Builder $query) => $query->where('id_tuk', $idTuk))
             ->when($waktu === 'hari-ini', fn (Builder $query) => $query->whereDate('tanggal', $hariIni))
             ->when($waktu === 'mendatang', fn (Builder $query) => $query->whereDate('tanggal', '>', $hariIni))
             ->when($waktu === 'selesai', fn (Builder $query) => $query->whereDate('tanggal', '<', $hariIni))
             ->with(['skema:id_skema,judul,nomor', 'tuk:id_tuk,nama'])
             ->withCount([
-                'peserta' => fn (Builder $query) => $query->when(! $admin, $milikAsesor),
-                'peserta as hadir_count' => fn (Builder $query) => $query->when(! $admin, $milikAsesor)->where('status_kehadiran', StatusKehadiran::Hadir),
-                'peserta as tidak_hadir_count' => fn (Builder $query) => $query->when(! $admin, $milikAsesor)->where('status_kehadiran', StatusKehadiran::TidakHadir),
+                'peserta' => fn (Builder $query) => $query->when($asesor, $milikAsesor),
+                'peserta as hadir_count' => fn (Builder $query) => $query->when($asesor, $milikAsesor)->where('status_kehadiran', StatusKehadiran::Hadir),
+                'peserta as tidak_hadir_count' => fn (Builder $query) => $query->when($asesor, $milikAsesor)->where('status_kehadiran', StatusKehadiran::TidakHadir),
                 'penugasan as kelompok_count' => fn (Builder $query) => $query->where('status', StatusPenugasan::Diterima)->whereHas('peserta'),
             ])
+            // Admin perlu tahu TUK mana yang belum punya petugas untuk memindai pada hari H.
+            ->when($admin, fn (Builder $query) => $query->withExists(['tuk as tuk_punya_petugas' => fn (Builder $q) => $q->whereHas('petugas', fn (Builder $p) => $p->siapBertugas())]))
             // Hari ini dulu, lalu yang akan datang (terdekat), lalu yang sudah lewat (terbaru).
             // Dibandingkan sebagai rentang supaya sama di PostgreSQL dan SQLite (yang menyimpan jam 00:00:00).
             ->orderByRaw('case when tanggal >= ? and tanggal < ? then 0 when tanggal >= ? then 1 else 2 end', [$hariIni, $besok, $besok])
@@ -82,6 +85,7 @@ class PelaksanaanAsesmenController extends Controller
                     'jumlah_kelompok' => $j->kelompok_count,
                     'hari_ini' => $j->hariPelaksanaan(),
                     'sudah_lewat' => $lewat,
+                    'tanpa_petugas' => ! $lewat && $j->tuk_punya_petugas === false,
                     'rekap' => [
                         'total' => $j->peserta_count,
                         'hadir' => $j->hadir_count,
@@ -95,12 +99,13 @@ class PelaksanaanAsesmenController extends Controller
         return Inertia::render('pelaksanaan/index', [
             'jadwal' => $jadwal,
             'filters' => ['waktu' => $waktu],
+            'tuk_saya' => $idTuk !== null ? $user->petugasTuk?->tuk?->nama : null,
         ]);
     }
 
     /**
-     * Halaman kerja hari pelaksanaan: pemindai QR E-ID Card, daftar presensi per kelompok
-     * (diperbarui berkala di browser), serta akses ke APL-02 dan pas foto peserta.
+     * Halaman hari pelaksanaan: pemindai QR E-ID Card (petugas TUK), daftar presensi per kelompok yang
+     * diperbarui berkala di browser (pantauan admin dan asesor), serta akses ke APL-02 dan pas foto peserta.
      */
     public function show(Request $request, JadwalAsesmen $jadwal): Response|RedirectResponse
     {
@@ -112,7 +117,7 @@ class PelaksanaanAsesmenController extends Controller
 
         $peserta = $jadwal->peserta()
             ->with(PelaksanaanPresenter::RELASI_PESERTA)
-            ->when(! $akses->isAdmin(), fn (Builder $query) => $query->where('id_penugasan', $akses->penugasan->id_penugasan))
+            ->when(! $akses->semuaKelompok(), fn (Builder $query) => $query->where('id_penugasan', $akses->penugasan->id_penugasan))
             ->get()
             ->each(fn (PesertaJadwal $p) => $p->setRelation('jadwal', $jadwal))
             ->sortBy(fn (PesertaJadwal $p) => [$p->penugasan->nomor_kelompok ?? PHP_INT_MAX, $p->nomor_urut ?? PHP_INT_MAX])
@@ -127,12 +132,18 @@ class PelaksanaanAsesmenController extends Controller
         return Inertia::render('pelaksanaan/show', [
             'jadwal' => JadwalPresenter::jadwal($jadwal),
             'akses' => [
+                'peran' => $akses->peran->value,
                 'admin' => $akses->isAdmin(),
                 'kelompok_saya' => $akses->penugasan?->namaKelompok(),
                 'bisa_pindai' => $akses->alasanTidakBisaMencatat(lewatPindaian: true) === null,
                 'bisa_catat_manual' => $akses->alasanTidakBisaMencatat(lewatPindaian: false) === null,
                 'alasan_ditutup' => $akses->alasanTidakBisaMencatat(lewatPindaian: false),
+                'pantau_langsung' => $akses->pantauLangsung(),
                 'bisa_atur_ruang' => $akses->isAdmin() && ! $jadwal->sudahLewat(),
+                'bisa_ekspor' => $akses->isAdmin(),
+                // Tanpa petugas yang siap, tidak ada yang bisa memindai di TUK ini pada hari H.
+                'tanpa_petugas' => $akses->isAdmin() && ! $jadwal->sudahLewat()
+                    && ! $jadwal->tuk->petugas()->siapBertugas()->exists(),
             ],
             'kelompok' => $kelompok,
             'peserta' => $peserta->map(fn (PesertaJadwal $p) => PelaksanaanPresenter::peserta($p, $akses, $namaPencatat))->values(),

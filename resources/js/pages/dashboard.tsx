@@ -15,9 +15,11 @@ import {
     IdCard,
     type LucideIcon,
     MapPin,
+    ScanQrCode,
     Send,
     UserCheck,
     UserPen,
+    UsersRound,
 } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -80,6 +82,20 @@ const SHORTCUTS: Record<UserRole, Shortcut[]> = {
             icon: UserCheck,
             tone: 'bg-emerald-600',
         },
+        {
+            title: 'Pelaksanaan Asesmen',
+            description: 'Pantau presensi peserta secara langsung dan ekspor laporannya.',
+            href: '/pelaksanaan',
+            icon: ScanQrCode,
+            tone: 'bg-rose-600',
+        },
+        {
+            title: 'Akun Petugas TUK',
+            description: 'Kelola petugas yang memindai E-ID Card di tiap TUK.',
+            href: '/master/petugas-tuk',
+            icon: UsersRound,
+            tone: 'bg-orange-500',
+        },
     ],
     asesor: [
         {
@@ -116,6 +132,22 @@ const SHORTCUTS: Record<UserRole, Shortcut[]> = {
             href: '/master/tuk',
             icon: MapPin,
             tone: 'bg-violet-500',
+        },
+    ],
+    petugas_tuk: [
+        {
+            title: 'Presensi Peserta',
+            description: 'Buka jadwal hari ini lalu pindai E-ID Card peserta yang datang.',
+            href: '/pelaksanaan?waktu=hari-ini',
+            icon: ScanQrCode,
+            tone: 'bg-orange-500',
+        },
+        {
+            title: 'Jadwal Mendatang',
+            description: 'Lihat jadwal uji berikutnya di TUK Anda.',
+            href: '/pelaksanaan?waktu=mendatang',
+            icon: CalendarClock,
+            tone: 'bg-sky-600',
         },
     ],
     asesi: [

@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type Paginated, type RekapPresensi } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
+import { MapPinOff } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Pelaksanaan Asesmen', href: '/pelaksanaan' }];
 
@@ -21,12 +22,16 @@ interface JadwalItem {
     jumlah_kelompok: number;
     hari_ini: boolean;
     sudah_lewat: boolean;
+    /** Hanya untuk admin: TUK jadwal ini belum punya petugas yang siap memindai. */
+    tanpa_petugas: boolean;
     rekap: RekapPresensi;
 }
 
 interface IndexProps {
     jadwal: Paginated<JadwalItem>;
     filters: { waktu: Waktu | null };
+    /** Nama TUK tempat petugas bertugas; null untuk admin dan asesor. */
+    tuk_saya: string | null;
 }
 
 const SEMUA = 'semua';
@@ -48,8 +53,16 @@ function BilahKehadiran({ rekap }: { rekap: RekapPresensi }) {
     );
 }
 
-export default function PelaksanaanIndex({ jadwal, filters }: IndexProps) {
-    const { isAdmin } = useRole();
+const DESKRIPSI = {
+    admin: 'Jadwal uji yang sudah ditetapkan. Pantau presensi semua kelompok secara langsung pada hari pelaksanaan dan ekspor laporannya. E-ID Card peserta dipindai oleh petugas TUK.',
+    asesor: 'Jadwal uji yang Anda tangani. Pada hari pelaksanaan, pantau kehadiran peserta kelompok Anda yang dicatat petugas TUK.',
+} as const;
+
+export default function PelaksanaanIndex({ jadwal, filters, tuk_saya }: IndexProps) {
+    const { role, isAdmin } = useRole();
+    const petugas = role === 'petugas_tuk';
+    // Admin dan petugas TUK memegang semua kelompok jadwal; asesor hanya kelompoknya.
+    const semuaKelompok = isAdmin || petugas;
 
     const filter = (waktu: string) => {
         router.get(route('pelaksanaan.index'), waktu === SEMUA ? {} : { waktu }, { preserveState: true, preserveScroll: true, replace: true });
@@ -61,11 +74,11 @@ export default function PelaksanaanIndex({ jadwal, filters }: IndexProps) {
 
             <div className="flex flex-col gap-6 p-4 md:p-6">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Pelaksanaan Asesmen</h1>
+                    <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{petugas ? 'Presensi Peserta' : 'Pelaksanaan Asesmen'}</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
-                        {isAdmin
-                            ? 'Jadwal uji yang sudah ditetapkan. Buka jadwal pada hari pelaksanaan untuk memindai E-ID Card peserta dan memantau presensi semua kelompok.'
-                            : 'Jadwal uji yang Anda tangani. Pada hari pelaksanaan, pindai E-ID Card peserta kelompok Anda untuk presensi.'}
+                        {petugas
+                            ? `Jadwal uji di ${tuk_saya ?? 'TUK Anda'}. Pada hari pelaksanaan, buka jadwalnya lalu pindai E-ID Card setiap peserta yang datang.`
+                            : DESKRIPSI[isAdmin ? 'admin' : 'asesor']}
                     </p>
                 </div>
 
@@ -92,7 +105,7 @@ export default function PelaksanaanIndex({ jadwal, filters }: IndexProps) {
                                 <TableHead className="pl-5">Tanggal & waktu</TableHead>
                                 <TableHead>Skema</TableHead>
                                 <TableHead>Lokasi</TableHead>
-                                {isAdmin && <TableHead className="w-24">Kelompok</TableHead>}
+                                {semuaKelompok && <TableHead className="w-24">Kelompok</TableHead>}
                                 <TableHead className="w-48 pr-5">Presensi</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -100,7 +113,7 @@ export default function PelaksanaanIndex({ jadwal, filters }: IndexProps) {
                         <TableBody>
                             {jadwal.data.length === 0 && (
                                 <TableRow className="hover:bg-transparent">
-                                    <TableCell colSpan={isAdmin ? 5 : 4} className="text-muted-foreground py-14 text-center">
+                                    <TableCell colSpan={semuaKelompok ? 5 : 4} className="text-muted-foreground py-14 text-center">
                                         {filters.waktu ? 'Tidak ada jadwal pada rentang ini.' : 'Belum ada jadwal uji yang ditetapkan.'}
                                     </TableCell>
                                 </TableRow>
@@ -129,8 +142,17 @@ export default function PelaksanaanIndex({ jadwal, filters }: IndexProps) {
                                     <TableCell className="text-sm whitespace-normal">
                                         {item.tuk}
                                         {item.ruang && <span className="text-muted-foreground block text-xs">{item.ruang}</span>}
+                                        {item.tanpa_petugas && (
+                                            <Link
+                                                href={route('master.petugas-tuk.index')}
+                                                className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-600/20 ring-inset hover:underline dark:bg-amber-950/50 dark:text-amber-400"
+                                            >
+                                                <MapPinOff className="size-3" />
+                                                Belum ada petugas TUK
+                                            </Link>
+                                        )}
                                     </TableCell>
-                                    {isAdmin && <TableCell className="text-sm tabular-nums">{item.jumlah_kelompok}</TableCell>}
+                                    {semuaKelompok && <TableCell className="text-sm tabular-nums">{item.jumlah_kelompok}</TableCell>}
                                     <TableCell className="pr-5">
                                         <BilahKehadiran rekap={item.rekap} />
                                     </TableCell>

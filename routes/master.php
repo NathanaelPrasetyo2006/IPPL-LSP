@@ -5,6 +5,7 @@ use App\Http\Controllers\Master\AsesorController;
 use App\Http\Controllers\Master\ElemenKompetensiController;
 use App\Http\Controllers\Master\ImportElemenKompetensiController;
 use App\Http\Controllers\Master\ImportSkemaSertifikasiController;
+use App\Http\Controllers\Master\PetugasTukController;
 use App\Http\Controllers\Master\SkemaSertifikasiController;
 use App\Http\Controllers\Master\TukController;
 use App\Http\Controllers\Master\UnitKompetensiController;
@@ -50,6 +51,15 @@ Route::middleware('auth')
                 ->name('asesor.resend-verification');
 
             Route::resource('asesor', AsesorController::class)->except('show');
+
+            // Petugas TUK: akun dibuat admin, satu petugas terikat ke satu TUK.
+            Route::post('petugas-tuk/{petugas_tuk}/kirim-ulang-verifikasi', [PetugasTukController::class, 'resendVerification'])
+                ->middleware('throttle:6,1')
+                ->name('petugas-tuk.resend-verification');
+            Route::post('petugas-tuk/{petugas_tuk}/nonaktifkan', [PetugasTukController::class, 'nonaktifkan'])->name('petugas-tuk.nonaktifkan');
+            Route::post('petugas-tuk/{petugas_tuk}/aktifkan', [PetugasTukController::class, 'aktifkan'])->name('petugas-tuk.aktifkan');
+
+            Route::resource('petugas-tuk', PetugasTukController::class)->except('show');
 
             // Akun asesi mendaftar sendiri; admin hanya bisa menonaktifkan dan mengaktifkannya kembali.
             Route::get('asesi', [AsesiController::class, 'index'])->name('asesi.index');

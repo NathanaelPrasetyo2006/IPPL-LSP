@@ -6,6 +6,7 @@ use App\Models\Concerns\PunyaKodeUrl;
 use Database\Factories\TukFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Tuk extends Model
@@ -39,6 +40,16 @@ class Tuk extends Model
      * @var list<string>
      */
     public const KOLOM_ALAMAT = ['alamat', 'kelurahan', 'kecamatan', 'kota', 'provinsi'];
+
+    /**
+     * Petugas yang mencatat presensi peserta di TUK ini.
+     *
+     * @return HasMany<PetugasTuk, $this>
+     */
+    public function petugas(): HasMany
+    {
+        return $this->hasMany(PetugasTuk::class, 'id_tuk', 'id_tuk');
+    }
 
     /**
      * Detail jalan digabung dengan wilayahnya, mis. "Jl. Pemuda 1, Embong Kaliasin, Genteng, Kota Surabaya, Jawa Timur".

@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 
 /**
- * Bentuk data kelompok dan peserta untuk halaman pelaksanaan asesmen & presensi (admin dan asesor).
+ * Bentuk data kelompok dan peserta untuk halaman pelaksanaan asesmen & presensi (admin, petugas TUK, dan asesor).
  */
 class PelaksanaanPresenter
 {
@@ -54,9 +54,12 @@ class PelaksanaanPresenter
             'metode_presensi' => $p->metode_presensi?->value,
             'pencatat' => $p->id_pencatat_presensi ? $namaPencatat->get($p->id_pencatat_presensi) : null,
             'keterangan_presensi' => $p->keterangan_presensi,
-            'apl02_url' => $akses->isAdmin()
-                ? route('pendaftaran.verifikasi.apl-02', $permohonan)
-                : route('asesor.peserta.apl-02', $permohonan),
+            // Petugas TUK hanya memeriksa identitas; APL-02 untuk admin dan asesor penilainya.
+            'apl02_url' => match (true) {
+                $akses->isAdmin() => route('pendaftaran.verifikasi.apl-02', $permohonan),
+                $akses->isAsesor() => route('asesor.peserta.apl-02', $permohonan),
+                default => null,
+            },
         ];
     }
 
@@ -97,7 +100,7 @@ class PelaksanaanPresenter
     }
 
     /**
-     * Nama pencatat presensi; pencatatnya hanya segelintir admin/asesor, jadi dimuat sekali saja.
+     * Nama pencatat presensi; pencatatnya hanya segelintir petugas TUK/admin, jadi dimuat sekali saja.
      *
      * @param  Collection<int, PesertaJadwal>  $peserta
      * @return Collection<int, string>

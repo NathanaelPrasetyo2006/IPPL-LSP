@@ -11,7 +11,7 @@ export default function LoginPortal() {
         <div className="bg-muted/40 flex min-h-svh flex-col items-center px-4 py-10 md:px-10 md:py-16">
             <Head title="Portal Masuk" />
 
-            <div className="flex w-full max-w-4xl flex-1 flex-col items-center justify-center">
+            <div className="flex w-full max-w-5xl flex-1 flex-col items-center justify-center">
                 <AuthBrand />
 
                 <div className="mt-8 space-y-2 text-center">
@@ -19,7 +19,7 @@ export default function LoginPortal() {
                     <p className="text-muted-foreground text-sm">Masuk sebagai</p>
                 </div>
 
-                <div className="mt-10 grid w-full gap-4 sm:grid-cols-3 md:gap-6">
+                <div className="mt-10 grid w-full gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-4">
                     {ROLE_ORDER.map((role) => {
                         const meta = ROLES[role];
 

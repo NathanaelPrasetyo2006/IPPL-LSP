@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Semua menu di dalam aplikasi mewajibkan email terverifikasi (middleware `verified`).
- * Akun asesor memverifikasi lewat link aktivasi, akun admin dibuat dalam keadaan terverifikasi.
+ * Akun asesor dan petugas TUK memverifikasi lewat link aktivasi, akun admin dibuat dalam keadaan terverifikasi.
  */
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -63,6 +63,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function asesor(): HasOne
     {
         return $this->hasOne(Asesor::class, 'id_user', 'id_user');
+    }
+
+    /**
+     * Data petugas TUK yang memakai akun ini, jika ada.
+     *
+     * @return HasOne<PetugasTuk, $this>
+     */
+    public function petugasTuk(): HasOne
+    {
+        return $this->hasOne(PetugasTuk::class, 'id_user', 'id_user');
     }
 
     /**
@@ -146,12 +156,13 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Nama yang ditampilkan di menu profil. Tabel users tidak menyimpan nama, jadi diambil
-     * dari data asesor/asesi; akun admin memakai label perannya.
+     * dari data asesor/petugas TUK/asesi; akun admin memakai label perannya.
      */
     public function namaTampilan(): string
     {
         $nama = match ($this->role) {
             UserRole::Asesor => $this->asesor()->value('nama'),
+            UserRole::PetugasTuk => $this->petugasTuk()->value('nama'),
             UserRole::Asesi => $this->dataDiri()->value('nama_lengkap'),
             default => null,
         };

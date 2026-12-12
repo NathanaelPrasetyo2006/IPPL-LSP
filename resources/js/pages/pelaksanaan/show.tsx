@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { eksporPresensi } from '@/lib/ekspor-presensi';
 import { pesanStatusHttp } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
@@ -28,9 +29,11 @@ import {
     CircleCheck,
     CircleX,
     DoorOpen,
+    FileSpreadsheet,
     FileText,
     LoaderCircle,
     MapPin,
+    MapPinOff,
     MoreHorizontal,
     Pencil,
     RotateCcw,
@@ -47,12 +50,20 @@ import { toast } from 'sonner';
 interface ShowProps {
     jadwal: JadwalRingkas;
     akses: {
+        peran: 'admin' | 'asesor' | 'petugas_tuk';
         admin: boolean;
         kelompok_saya: string | null;
+        /** Hanya petugas TUK, pada hari pelaksanaan. */
         bisa_pindai: boolean;
+        /** Petugas TUK pada hari pelaksanaan, atau admin untuk koreksi setelah harinya lewat. */
         bisa_catat_manual: boolean;
         alasan_ditutup: string | null;
+        /** Hari pelaksanaan: daftar diperbarui berkala untuk semua peran. */
+        pantau_langsung: boolean;
         bisa_atur_ruang: boolean;
+        bisa_ekspor: boolean;
+        /** Hanya admin: TUK jadwal ini belum punya petugas yang siap memindai. */
+        tanpa_petugas: boolean;
     };
     kelompok: KelompokPelaksanaan[];
     peserta: PesertaPelaksanaan[];
@@ -60,7 +71,7 @@ interface ShowProps {
     diperbarui: string;
 }
 
-/** Daftar presensi disegarkan berkala supaya beberapa pemindai (admin & asesor) melihat data yang sama. */
+/** Daftar presensi disegarkan berkala supaya beberapa petugas TUK, admin, dan asesor melihat data yang sama. */
 const INTERVAL_SEGAR_MS = 5000;
 
 const SEMUA = 'semua';
@@ -107,9 +118,23 @@ export default function ShowPelaksanaan({ jadwal, akses, kelompok, peserta, reka
         { title: jadwal.tanggal_singkat, href: '#' },
     ];
 
-    // Hanya pada hari pelaksanaan data berubah dari perangkat lain.
+    // Hanya pada hari pelaksanaan data berubah dari perangkat lain (pemindai petugas TUK).
     // `akses` ikut disegarkan supaya pemindai tertutup sendiri begitu hari pelaksanaan berganti.
-    usePoll(INTERVAL_SEGAR_MS, { only: ['peserta', 'kelompok', 'rekap', 'diperbarui', 'akses'] }, { autoStart: akses.bisa_pindai });
+    usePoll(INTERVAL_SEGAR_MS, { only: ['peserta', 'kelompok', 'rekap', 'diperbarui', 'akses'] }, { autoStart: akses.pantau_langsung });
+
+    const [mengekspor, setMengekspor] = useState(false);
+
+    const ekspor = async () => {
+        setMengekspor(true);
+
+        try {
+            await eksporPresensi({ jadwal, kelompok, peserta, rekap, diperbarui });
+        } catch {
+            toast.error('Laporan presensi gagal dibuat. Muat ulang halaman lalu coba lagi.');
+        } finally {
+            setMengekspor(false);
+        }
+    };
 
     // ---- Pindai QR ----
     const [hasil, setHasil] = useState<(HasilPeriksaQr & { kode: string }) | null>(null);
@@ -262,7 +287,7 @@ export default function ShowPelaksanaan({ jadwal, akses, kelompok, peserta, reka
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        {akses.bisa_pindai && (
+                        {akses.pantau_langsung && (
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20 ring-inset dark:bg-emerald-950/50 dark:text-emerald-400">
                                 <span className="relative flex size-2">
                                     <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
@@ -282,13 +307,45 @@ export default function ShowPelaksanaan({ jadwal, akses, kelompok, peserta, reka
                                 <Link href={route('penjadwalan.jadwal.show', jadwal.ulid)}>Detail jadwal</Link>
                             </Button>
                         )}
+                        {akses.bisa_ekspor && (
+                            <Button onClick={ekspor} disabled={mengekspor || peserta.length === 0}>
+                                {mengekspor ? <LoaderCircle className="animate-spin" /> : <FileSpreadsheet />}
+                                Ekspor laporan
+                            </Button>
+                        )}
                     </div>
                 </div>
 
+                {akses.tanpa_petugas && (
+                    <div className="flex flex-col gap-3 rounded-xl border border-red-500/40 bg-red-50 p-4 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between dark:bg-red-950/40 dark:text-red-200">
+                        <p className="flex items-start gap-3">
+                            <MapPinOff className="mt-0.5 size-4 shrink-0" />
+                            <span>
+                                {jadwal.tuk.nama} belum punya petugas TUK yang aktif. Tanpa petugas, E-ID Card peserta tidak bisa dipindai pada hari
+                                pelaksanaan. Buat akun petugas atau pindahkan petugas dari TUK lain.
+                            </span>
+                        </p>
+                        <Button variant="outline" size="sm" className="shrink-0 bg-white/70 dark:bg-transparent" asChild>
+                            <Link href={route('master.petugas-tuk.index')}>Kelola petugas TUK</Link>
+                        </Button>
+                    </div>
+                )}
+
                 {akses.alasan_ditutup && (
-                    <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    <div
+                        className={cn(
+                            'flex items-start gap-3 rounded-xl border p-4 text-sm',
+                            // Selama hari pelaksanaan ini hanya keterangan peran (admin/asesor memantau), bukan presensi yang ditutup.
+                            akses.pantau_langsung
+                                ? 'border-sky-500/40 bg-sky-50 text-sky-900 dark:bg-sky-950/40 dark:text-sky-200'
+                                : 'border-amber-500/40 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
+                        )}
+                    >
                         <CircleAlert className="mt-0.5 size-4 shrink-0" />
-                        <p>{akses.alasan_ditutup} Daftar di bawah hanya untuk dilihat.</p>
+                        <p>
+                            {akses.alasan_ditutup}{' '}
+                            {akses.pantau_langsung ? 'Daftar di bawah diperbarui otomatis.' : 'Daftar di bawah hanya untuk dilihat.'}
+                        </p>
                     </div>
                 )}
 
@@ -451,44 +508,48 @@ export default function ShowPelaksanaan({ jadwal, akses, kelompok, peserta, reka
                                                         )}
                                                     </TableCell>
                                                     <TableCell className="pr-4 text-right">
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger asChild>
-                                                                <Button variant="ghost" size="icon" aria-label={`Aksi untuk ${p.nama}`}>
-                                                                    <MoreHorizontal />
-                                                                </Button>
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end">
-                                                                {akses.bisa_catat_manual && p.kehadiran !== 'hadir' && (
-                                                                    <DropdownMenuItem
-                                                                        onSelect={() => bukaAksiManual({ peserta: p, status: 'hadir' })}
-                                                                    >
-                                                                        <UserCheck />
-                                                                        Catat hadir (manual)
-                                                                    </DropdownMenuItem>
-                                                                )}
-                                                                {akses.bisa_catat_manual && p.kehadiran !== 'tidak_hadir' && (
-                                                                    <DropdownMenuItem
-                                                                        onSelect={() => bukaAksiManual({ peserta: p, status: 'tidak_hadir' })}
-                                                                    >
-                                                                        <UserX />
-                                                                        Catat tidak hadir
-                                                                    </DropdownMenuItem>
-                                                                )}
-                                                                {akses.bisa_catat_manual && p.jam_presensi && (
-                                                                    <DropdownMenuItem onSelect={() => batalkanPresensi(p)}>
-                                                                        <RotateCcw />
-                                                                        Batalkan catatan
-                                                                    </DropdownMenuItem>
-                                                                )}
-                                                                {akses.bisa_catat_manual && <DropdownMenuSeparator />}
-                                                                <DropdownMenuItem asChild>
-                                                                    <Link href={p.apl02_url}>
-                                                                        <FileText />
-                                                                        Lihat APL-02
-                                                                    </Link>
-                                                                </DropdownMenuItem>
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
+                                                        {(akses.bisa_catat_manual || p.apl02_url) && (
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button variant="ghost" size="icon" aria-label={`Aksi untuk ${p.nama}`}>
+                                                                        <MoreHorizontal />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end">
+                                                                    {akses.bisa_catat_manual && p.kehadiran !== 'hadir' && (
+                                                                        <DropdownMenuItem
+                                                                            onSelect={() => bukaAksiManual({ peserta: p, status: 'hadir' })}
+                                                                        >
+                                                                            <UserCheck />
+                                                                            Catat hadir (manual)
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {akses.bisa_catat_manual && p.kehadiran !== 'tidak_hadir' && (
+                                                                        <DropdownMenuItem
+                                                                            onSelect={() => bukaAksiManual({ peserta: p, status: 'tidak_hadir' })}
+                                                                        >
+                                                                            <UserX />
+                                                                            Catat tidak hadir
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {akses.bisa_catat_manual && p.jam_presensi && (
+                                                                        <DropdownMenuItem onSelect={() => batalkanPresensi(p)}>
+                                                                            <RotateCcw />
+                                                                            Batalkan catatan
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {akses.bisa_catat_manual && p.apl02_url && <DropdownMenuSeparator />}
+                                                                    {p.apl02_url && (
+                                                                        <DropdownMenuItem asChild>
+                                                                            <Link href={p.apl02_url}>
+                                                                                <FileText />
+                                                                                Lihat APL-02
+                                                                            </Link>
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
+                                                        )}
                                                     </TableCell>
                                                 </TableRow>
                                             ))}

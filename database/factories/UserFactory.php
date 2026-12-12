@@ -55,4 +55,12 @@ class UserFactory extends Factory
     {
         return $this->state(fn () => ['role' => UserRole::Asesor]);
     }
+
+    /**
+     * Akun petugas TUK.
+     */
+    public function petugasTuk(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::PetugasTuk]);
+    }
 }

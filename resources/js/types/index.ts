@@ -83,7 +83,7 @@ export interface UnitKompetensi {
     elemen_count?: number;
 }
 
-export type UserRole = 'admin' | 'asesor' | 'asesi';
+export type UserRole = 'admin' | 'asesor' | 'petugas_tuk' | 'asesi';
 
 export interface User {
     id: number;
@@ -118,6 +118,25 @@ export interface AsesorAccount {
 
 /** Tahap akun asesor: menunggu verifikasi email → masih password sementara → aktif. */
 export type AsesorStatus = 'menunggu_verifikasi' | 'password_sementara' | 'aktif';
+
+/** Tahap akun petugas TUK; berbeda dari asesor, akun petugas bisa dinonaktifkan admin. */
+export type PetugasTukStatus = AsesorStatus | 'nonaktif';
+
+export interface PetugasTukAccount {
+    id_petugas_tuk: number;
+    ulid: string;
+    nama: string;
+    no_telp: string | null;
+    email: string | null;
+    tuk: string | null;
+    status: PetugasTukStatus;
+}
+
+/** Pilihan TUK pada formulir akun petugas. */
+export interface PilihanTuk {
+    id_tuk: number;
+    nama: string;
+}
 
 /** Biodata yang diisi sendiri oleh asesor dari portalnya. */
 export interface AsesorBiodata {
@@ -466,7 +485,8 @@ export interface PesertaPelaksanaan {
     metode_presensi: MetodePresensi | null;
     pencatat: string | null;
     keterangan_presensi: string | null;
-    apl02_url: string;
+    /** Null untuk petugas TUK, yang hanya memeriksa identitas. */
+    apl02_url: string | null;
 }
 
 /** Bentuk kelompok dari PelaksanaanPresenter::kelompok. */
