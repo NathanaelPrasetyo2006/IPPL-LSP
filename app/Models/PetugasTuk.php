@@ -8,9 +8,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * Petugas di satu TUK yang mencatat presensi peserta (memindai E-ID Card) pada hari pelaksanaan.
+ * Petugas yang mencatat presensi peserta (memindai E-ID Card) pada hari pelaksanaan di TUK yang ia pegang.
+ * Satu petugas boleh memegang beberapa TUK dan satu TUK boleh punya beberapa petugas.
  */
 class PetugasTuk extends Model
 {
@@ -30,7 +32,6 @@ class PetugasTuk extends Model
      */
     protected $fillable = [
         'id_user',
-        'id_tuk',
         'nama',
         'no_telp',
     ];
@@ -46,13 +47,33 @@ class PetugasTuk extends Model
     }
 
     /**
-     * TUK tempat petugas bertugas.
+     * TUK yang dipegang petugas ini.
      *
-     * @return BelongsTo<Tuk, $this>
+     * @return BelongsToMany<Tuk, $this>
      */
-    public function tuk(): BelongsTo
+    public function tuk(): BelongsToMany
     {
-        return $this->belongsTo(Tuk::class, 'id_tuk', 'id_tuk')->withTrashed();
+        return $this->belongsToMany(Tuk::class, 'petugas_tuk_lokasi', 'id_petugas_tuk', 'id_tuk');
+    }
+
+    /**
+     * Petugas ini memegang TUK tersebut.
+     */
+    public function bertugasDi(int $idTuk): bool
+    {
+        return $this->relationLoaded('tuk')
+            ? $this->tuk->contains('id_tuk', $idTuk)
+            : $this->tuk()->whereKey($idTuk)->exists();
+    }
+
+    /**
+     * Id TUK yang dipegang petugas ini.
+     *
+     * @return list<int>
+     */
+    public function idTuk(): array
+    {
+        return $this->tuk->pluck('id_tuk')->all();
     }
 
     /**

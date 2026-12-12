@@ -18,7 +18,7 @@ interface CreatePetugasTukProps {
 export default function CreatePetugasTuk({ pilihan_tuk, tuk_terpilih }: CreatePetugasTukProps) {
     const { data, setData, post, errors, processing } = useForm<PetugasTukFormData>({
         nama: '',
-        id_tuk: tuk_terpilih ? String(tuk_terpilih) : '',
+        tuk: tuk_terpilih ? [tuk_terpilih] : [],
         no_telp: '',
         email: '',
     });

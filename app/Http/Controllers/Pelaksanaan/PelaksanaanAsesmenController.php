@@ -10,19 +10,22 @@ use App\Http\Controllers\Controller;
 use App\Models\JadwalAsesmen;
 use App\Models\PenugasanAsesor;
 use App\Models\PesertaJadwal;
+use App\Models\PetugasTuk;
 use App\Notifications\RuangKelompokDiperbarui;
 use App\Support\AksesPelaksanaan;
+use App\Support\BentrokPetugasTuk;
 use App\Support\JadwalPresenter;
 use App\Support\PelaksanaanPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * Pelaksanaan uji kompetensi di TUK: daftar jadwal definitif, kelompok asesmen, dan presensi peserta.
- * Admin melihat semua jadwal, petugas TUK semua jadwal di TUK-nya, asesor hanya kelompok yang ia nilai.
+ * Admin melihat semua jadwal, petugas TUK semua jadwal di TUK yang ia pegang, asesor hanya kelompok yang ia nilai.
  */
 class PelaksanaanAsesmenController extends Controller
 {
@@ -34,8 +37,9 @@ class PelaksanaanAsesmenController extends Controller
         $admin = $user->role === UserRole::Admin;
         $asesor = $user->role === UserRole::Asesor;
         $idAsesor = $user->asesor?->id_asesor;
-        // Petugas tanpa data petugas (mis. akun uji yang belum disiapkan) tidak melihat jadwal apa pun.
-        $idTuk = $user->role === UserRole::PetugasTuk ? ($user->petugasTuk?->id_tuk ?? 0) : null;
+        // Petugas hanya melihat jadwal di TUK yang ia pegang; tanpa TUK (mis. akun uji yang belum disiapkan)
+        // daftarnya kosong.
+        $tukSaya = $user->role === UserRole::PetugasTuk ? ($user->petugasTuk?->tuk()->orderBy('tuk.nama')->get(['tuk.id_tuk', 'tuk.nama']) ?? collect()) : null;
         $waktu = in_array($request->query('waktu'), self::WAKTU, true) ? $request->query('waktu') : null;
 
         // Asesor: hanya jadwal yang penugasannya ia terima, dan hitungan hanya untuk kelompoknya.
@@ -51,7 +55,7 @@ class PelaksanaanAsesmenController extends Controller
         $jadwal = JadwalAsesmen::query()
             ->where('status', StatusJadwal::Definitif)
             ->when($asesor, $milikAsesor)
-            ->when($idTuk !== null, fn (Builder $query) => $query->where('id_tuk', $idTuk))
+            ->when($tukSaya !== null, fn (Builder $query) => $query->whereIn('id_tuk', $tukSaya->pluck('id_tuk')))
             ->when($waktu === 'hari-ini', fn (Builder $query) => $query->whereDate('tanggal', $hariIni))
             ->when($waktu === 'mendatang', fn (Builder $query) => $query->whereDate('tanggal', '>', $hariIni))
             ->when($waktu === 'selesai', fn (Builder $query) => $query->whereDate('tanggal', '<', $hariIni))
@@ -71,8 +75,12 @@ class PelaksanaanAsesmenController extends Controller
             ->orderByDesc('tanggal')
             ->orderBy('jam_mulai')
             ->paginate(10)
-            ->withQueryString()
-            ->through(function (JadwalAsesmen $j) {
+            ->withQueryString();
+
+        $bentrok = $this->bentrokDiHalaman($jadwal->getCollection(), $admin, $user->petugasTuk);
+
+        $jadwal = $jadwal
+            ->through(function (JadwalAsesmen $j) use ($bentrok) {
                 $lewat = $j->sudahLewat();
 
                 return [
@@ -86,6 +94,9 @@ class PelaksanaanAsesmenController extends Controller
                     'hari_ini' => $j->hariPelaksanaan(),
                     'sudah_lewat' => $lewat,
                     'tanpa_petugas' => ! $lewat && $j->tuk_punya_petugas === false,
+                    // Admin: semua petugas TUK ini juga dijadwalkan di TUK lain pada jam yang sama.
+                    // Petugas: dirinya memegang jadwal lain yang bersamaan di TUK berbeda.
+                    'bentrok_petugas' => $bentrok[$j->id_jadwal] ?? null,
                     'rekap' => [
                         'total' => $j->peserta_count,
                         'hadir' => $j->hadir_count,
@@ -99,8 +110,52 @@ class PelaksanaanAsesmenController extends Controller
         return Inertia::render('pelaksanaan/index', [
             'jadwal' => $jadwal,
             'filters' => ['waktu' => $waktu],
-            'tuk_saya' => $idTuk !== null ? $user->petugasTuk?->tuk?->nama : null,
+            'tuk_saya' => $tukSaya?->pluck('nama')->all(),
         ]);
+    }
+
+    /**
+     * Penanda bentrok petugas untuk jadwal di satu halaman daftar, id_jadwal => keterangan singkat.
+     * Admin hanya diberi tahu bila tidak ada petugas TUK itu yang bebas; petugas bila dirinya sendiri bentrok.
+     *
+     * @param  Collection<int, JadwalAsesmen>  $jadwal
+     * @return array<int, string>
+     */
+    private function bentrokDiHalaman(Collection $jadwal, bool $admin, ?PetugasTuk $petugasSaya): array
+    {
+        $jadwal = $jadwal->reject(fn (JadwalAsesmen $j) => $j->sudahLewat());
+
+        if ($jadwal->isEmpty() || (! $admin && $petugasSaya === null)) {
+            return [];
+        }
+
+        $petugas = $admin ? BentrokPetugasTuk::petugasDiTuk($jadwal->pluck('id_tuk')->unique()) : collect([$petugasSaya]);
+        $perJadwal = BentrokPetugasTuk::perJadwal(BentrokPetugasTuk::hitung($petugas), $petugas);
+        $hasil = [];
+
+        foreach ($jadwal as $j) {
+            $bentrok = $perJadwal->get($j->id_jadwal, []);
+
+            if ($bentrok === []) {
+                continue;
+            }
+
+            $lain = collect($bentrok)->flatMap(fn (array $b) => array_column($b['jadwal'], 'tuk'))->unique()->join(', ');
+
+            if (! $admin) {
+                $hasil[$j->id_jadwal] = "Anda juga memegang jadwal bersamaan di {$lain}.";
+
+                continue;
+            }
+
+            $jumlahPetugas = $petugas->filter(fn (PetugasTuk $p) => $p->bertugasDi($j->id_tuk))->count();
+
+            if (count($bentrok) >= $jumlahPetugas) {
+                $hasil[$j->id_jadwal] = "Semua petugas TUK ini juga dijadwalkan di {$lain} pada jam yang sama.";
+            }
+        }
+
+        return $hasil;
     }
 
     /**
@@ -144,6 +199,8 @@ class PelaksanaanAsesmenController extends Controller
                 // Tanpa petugas yang siap, tidak ada yang bisa memindai di TUK ini pada hari H.
                 'tanpa_petugas' => $akses->isAdmin() && ! $jadwal->sudahLewat()
                     && ! $jadwal->tuk->petugas()->siapBertugas()->exists(),
+                'bentrok_petugas' => $akses->isAdmin() ? BentrokPetugasTuk::untukJadwal($jadwal) : null,
+                'bentrok_saya' => $akses->isPetugas() ? BentrokPetugasTuk::jadwalLainPetugas($akses->petugas, $jadwal) : null,
             ],
             'kelompok' => $kelompok,
             'peserta' => $peserta->map(fn (PesertaJadwal $p) => PelaksanaanPresenter::peserta($p, $akses, $namaPencatat))->values(),

@@ -12,6 +12,7 @@ use App\Models\Tuk;
 use App\Models\User;
 use App\Notifications\DataAkunPetugasTukDiperbarui;
 use App\Notifications\PetugasTukVerifikasiAkun;
+use App\Support\BentrokPetugasTuk;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,8 +24,8 @@ use Inertia\Response;
 use Throwable;
 
 /**
- * Akun petugas TUK: dibuat admin, diaktifkan petugas lewat link di email, terikat ke satu TUK.
- * Petugas memindai E-ID Card peserta untuk presensi pada hari pelaksanaan di TUK-nya.
+ * Akun petugas TUK: dibuat admin, diaktifkan petugas lewat link di email, memegang satu atau beberapa TUK.
+ * Petugas memindai E-ID Card peserta untuk presensi pada hari pelaksanaan di TUK yang ia pegang.
  */
 class PetugasTukController extends Controller
 {
@@ -35,9 +36,14 @@ class PetugasTukController extends Controller
         $search = trim((string) $request->query('search', ''));
         $idTuk = $request->integer('tuk') ?: null;
 
+        // Bentrok dihitung untuk semua petugas yang memegang lebih dari satu TUK, bukan hanya halaman ini,
+        // supaya peringatannya tetap terlihat walau petugasnya ada di halaman lain.
+        $petugasBanyakTuk = PetugasTuk::query()->has('tuk', '>=', 2)->with('tuk:tuk.id_tuk,tuk.nama')->orderBy('nama')->get();
+        $bentrok = BentrokPetugasTuk::hitung($petugasBanyakTuk);
+
         $petugas = PetugasTuk::query()
-            ->with(['user:id_user,email,must_change_password,email_verified_at,nonaktif_pada', 'tuk:id_tuk,nama,deleted_at'])
-            ->when($idTuk, fn (Builder $query) => $query->where('id_tuk', $idTuk))
+            ->with(['user:id_user,email,must_change_password,email_verified_at,nonaktif_pada', 'tuk' => fn ($q) => $q->orderBy('tuk.nama')])
+            ->when($idTuk, fn (Builder $query) => $query->whereHas('tuk', fn (Builder $q) => $q->whereKey($idTuk)))
             ->when($search !== '', function (Builder $query) use ($search) {
                 // lower() dipakai supaya pencarian tetap case-insensitive di PostgreSQL.
                 $keyword = '%'.mb_strtolower($search).'%';
@@ -46,7 +52,7 @@ class PetugasTukController extends Controller
                     ->whereRaw('lower(nama) like ?', [$keyword])
                     ->orWhere('no_telp', 'like', $keyword)
                     ->orWhereHas('user', fn (Builder $q) => $q->whereRaw('lower(email) like ?', [$keyword]))
-                    ->orWhereHas('tuk', fn (Builder $q) => $q->whereRaw('lower(nama) like ?', [$keyword])));
+                    ->orWhereHas('tuk', fn (Builder $q) => $q->whereRaw('lower(tuk.nama) like ?', [$keyword])));
             })
             ->orderBy('nama')
             ->paginate(10)
@@ -57,8 +63,9 @@ class PetugasTukController extends Controller
                 'nama' => $p->nama,
                 'no_telp' => $p->no_telp,
                 'email' => $p->user?->email,
-                'tuk' => $p->tuk?->nama,
+                'tuk' => $p->tuk->pluck('nama')->all(),
                 'status' => $this->status($p->user),
+                'bentrok' => BentrokPetugasTuk::tampilkan($bentrok->get($p->id_petugas_tuk, [])),
             ]);
 
         $akun = User::query()->where('role', UserRole::PetugasTuk);
@@ -74,6 +81,14 @@ class PetugasTukController extends Controller
                 'nonaktif' => (clone $akun)->whereNotNull('nonaktif_pada')->count(),
             ],
             'tuk_kekurangan' => $this->tukTanpaPetugas(),
+            'petugas_bentrok' => $petugasBanyakTuk
+                ->filter(fn (PetugasTuk $p) => $bentrok->has($p->id_petugas_tuk))
+                ->map(fn (PetugasTuk $p) => [
+                    'ulid' => $p->ulid,
+                    'nama' => $p->nama,
+                    'bentrok' => BentrokPetugasTuk::tampilkan($bentrok->get($p->id_petugas_tuk)),
+                ])
+                ->values(),
         ]);
     }
 
@@ -102,42 +117,46 @@ class PetugasTukController extends Controller
                 'must_change_password' => true,
             ]);
 
-            return PetugasTuk::create([
+            $petugas = PetugasTuk::create([
                 'id_user' => $user->id_user,
-                'id_tuk' => $data['id_tuk'],
                 'nama' => $data['nama'],
                 'no_telp' => $data['no_telp'] ?? null,
             ]);
+            $petugas->tuk()->sync($data['tuk']);
+
+            return $petugas;
         });
 
         if (! $this->kirimAktivasi($petugas)) {
             return to_route('master.petugas-tuk.index')
-                ->with('error', "Akun petugas TUK {$petugas->nama} berhasil dibuat, tetapi email aktivasi gagal dikirim. ".self::PESAN_EMAIL_GAGAL);
+                ->with('error', "Akun petugas TUK {$petugas->nama} berhasil dibuat, tetapi email aktivasi gagal dikirim. ".self::PESAN_EMAIL_GAGAL)
+                ->with('warning', $this->peringatanBentrok($petugas));
         }
 
         return to_route('master.petugas-tuk.index')
-            ->with('success', "Akun petugas TUK {$petugas->nama} berhasil dibuat. Password sementara & link verifikasi sudah dikirim ke {$data['email']}.");
+            ->with('success', "Akun petugas TUK {$petugas->nama} berhasil dibuat. Password sementara & link verifikasi sudah dikirim ke {$data['email']}.")
+            ->with('warning', $this->peringatanBentrok($petugas));
     }
 
     public function edit(PetugasTuk $petugasTuk): Response
     {
-        $petugasTuk->load('user:id_user,email,email_verified_at');
+        $petugasTuk->load(['user:id_user,email,email_verified_at', 'tuk']);
 
         return Inertia::render('master/petugas-tuk/edit', [
             'petugas' => [
                 'ulid' => $petugasTuk->ulid,
                 'nama' => $petugasTuk->nama,
-                'id_tuk' => $petugasTuk->id_tuk,
+                'tuk' => $petugasTuk->idTuk(),
                 'no_telp' => $petugasTuk->no_telp,
                 'email' => $petugasTuk->user?->email,
                 'terverifikasi' => (bool) $petugasTuk->user?->isVerified(),
             ],
-            'pilihan_tuk' => $this->pilihanTuk($petugasTuk->id_tuk),
+            'pilihan_tuk' => $this->pilihanTuk(),
         ]);
     }
 
     /**
-     * Perbarui data petugas, termasuk memindahkannya ke TUK lain (mis. menutup kekurangan petugas).
+     * Perbarui data petugas, termasuk TUK yang ia pegang (mis. menambah TUK untuk menutup kekurangan petugas).
      */
     public function update(PetugasTukRequest $request, PetugasTuk $petugasTuk): RedirectResponse
     {
@@ -148,10 +167,10 @@ class PetugasTukController extends Controller
         // Bila email akun yang belum aktif dikoreksi, password sementara & link verifikasi dikirim ulang ke email baru.
         $kirimUlang = $user && ! $user->isVerified() && $user->email !== $data['email'];
 
-        $tukBaru = (int) $data['id_tuk'] === $petugasTuk->id_tuk ? $petugasTuk->tuk : Tuk::query()->findOrFail($data['id_tuk']);
+        $namaTuk = fn (array $id) => Tuk::query()->whereKey($id)->orderBy('nama')->pluck('nama')->join(', ') ?: null;
 
-        $sebelum = ['Nama' => $petugasTuk->nama, 'TUK' => $petugasTuk->tuk?->nama, 'No. telepon' => $petugasTuk->no_telp, 'Email login' => $user?->email];
-        $sesudah = ['Nama' => $data['nama'], 'TUK' => $tukBaru->nama, 'No. telepon' => $data['no_telp'] ?? null, 'Email login' => $data['email']];
+        $sebelum = ['Nama' => $petugasTuk->nama, 'TUK' => $namaTuk($petugasTuk->idTuk()), 'No. telepon' => $petugasTuk->no_telp, 'Email login' => $user?->email];
+        $sesudah = ['Nama' => $data['nama'], 'TUK' => $namaTuk($data['tuk']), 'No. telepon' => $data['no_telp'] ?? null, 'Email login' => $data['email']];
         $perubahan = [];
 
         foreach ($sebelum as $label => $lama) {
@@ -163,19 +182,22 @@ class PetugasTukController extends Controller
         DB::transaction(function () use ($data, $petugasTuk, $user) {
             $petugasTuk->update([
                 'nama' => $data['nama'],
-                'id_tuk' => $data['id_tuk'],
                 'no_telp' => $data['no_telp'] ?? null,
             ]);
+            $petugasTuk->tuk()->sync($data['tuk']);
 
             $user?->update(['email' => $data['email']]);
         });
 
+        $peringatan = $this->peringatanBentrok($petugasTuk);
+
         if ($kirimUlang && ! $this->kirimAktivasi($petugasTuk->refresh())) {
             return to_route('master.petugas-tuk.index')
-                ->with('error', 'Data akun petugas TUK diperbarui, tetapi email aktivasi ke alamat baru gagal dikirim. '.self::PESAN_EMAIL_GAGAL);
+                ->with('error', 'Data akun petugas TUK diperbarui, tetapi email aktivasi ke alamat baru gagal dikirim. '.self::PESAN_EMAIL_GAGAL)
+                ->with('warning', $peringatan);
         }
 
-        // Petugas yang sudah aktif perlu tahu data akunnya diubah admin, terutama bila dipindah TUK.
+        // Petugas yang sudah aktif perlu tahu data akunnya diubah admin, terutama bila TUK-nya berubah.
         if ($user?->isVerified() && $perubahan !== []) {
             $notifikasi = new DataAkunPetugasTukDiperbarui($perubahan);
             $user->notify($notifikasi);
@@ -189,7 +211,8 @@ class PetugasTukController extends Controller
         return to_route('master.petugas-tuk.index')
             ->with('success', $kirimUlang
                 ? "Data akun petugas TUK diperbarui dan link verifikasi dikirim ulang ke {$data['email']}."
-                : 'Data akun petugas TUK berhasil diperbarui.');
+                : 'Data akun petugas TUK berhasil diperbarui.')
+            ->with('warning', $peringatan);
     }
 
     public function resendVerification(PetugasTuk $petugasTuk): RedirectResponse
@@ -255,15 +278,14 @@ class PetugasTukController extends Controller
     }
 
     /**
-     * TUK aktif untuk pilihan formulir. TUK petugas yang sedang diubah ikut ditampilkan walau sudah dihapus.
+     * TUK aktif untuk pilihan formulir. TUK yang sudah dihapus tidak pernah tertaut ke petugas,
+     * karena penghapusan TUK melepaskannya dari petugas lebih dulu.
      *
      * @return list<array{id_tuk: int, nama: string}>
      */
-    private function pilihanTuk(?int $termasuk = null): array
+    private function pilihanTuk(): array
     {
         return Tuk::query()
-            ->withTrashed()
-            ->where(fn (Builder $q) => $q->whereNull('deleted_at')->when($termasuk, fn (Builder $q) => $q->orWhere('id_tuk', $termasuk)))
             ->orderBy('nama')
             ->get(['id_tuk', 'nama'])
             ->map(fn (Tuk $t) => ['id_tuk' => $t->id_tuk, 'nama' => $t->nama])
@@ -297,6 +319,21 @@ class PetugasTukController extends Controller
     }
 
     /**
+     * Peringatan bila TUK yang dipegang petugas punya jadwal bersamaan di TUK berbeda. Tidak menolak
+     * penyimpanan, karena TUK tersebut bisa saja punya petugas lain.
+     */
+    private function peringatanBentrok(PetugasTuk $petugas): ?string
+    {
+        $bentrok = BentrokPetugasTuk::hitung(collect([$petugas->load('tuk:tuk.id_tuk,tuk.nama')]))->get($petugas->id_petugas_tuk, []);
+
+        if ($bentrok === []) {
+            return null;
+        }
+
+        return "{$petugas->nama} memegang jadwal yang bersamaan di TUK berbeda: ".BentrokPetugasTuk::kalimat($bentrok).'. Pastikan setiap TUK tersebut punya petugas lain, atau ubah jadwalnya.';
+    }
+
+    /**
      * Buat password sementara baru lalu kirim bersama link verifikasi dalam satu email.
      *
      * @return bool false bila email gagal dikirim (kesalahan sudah dicatat ke log)
@@ -305,6 +342,7 @@ class PetugasTukController extends Controller
     {
         $user = $petugas->user;
         $password = Str::password(12, symbols: false);
+        $tuk = $petugas->tuk()->orderBy('tuk.nama')->pluck('tuk.nama')->all();
 
         $user->forceFill([
             'password' => $password,
@@ -312,7 +350,7 @@ class PetugasTukController extends Controller
         ])->save();
 
         try {
-            $user->notify(new PetugasTukVerifikasiAkun($petugas->nama, $petugas->tuk->nama, $password));
+            $user->notify(new PetugasTukVerifikasiAkun($petugas->nama, $tuk, $password));
         } catch (Throwable $e) {
             report($e);
 

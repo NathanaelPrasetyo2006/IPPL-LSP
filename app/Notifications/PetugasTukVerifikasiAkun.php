@@ -13,9 +13,12 @@ use Illuminate\Support\Facades\URL;
  */
 class PetugasTukVerifikasiAkun extends Notification
 {
+    /**
+     * @param  list<string>  $tuk  nama TUK yang dipegang petugas
+     */
     public function __construct(
         private readonly string $nama,
-        private readonly string $tuk,
+        private readonly array $tuk,
         #[\SensitiveParameter] private readonly string $password,
     ) {}
 
@@ -32,7 +35,7 @@ class PetugasTukVerifikasiAkun extends Notification
         return (new MailMessage)
             ->subject('Akun Petugas TUK LSP - Verifikasi & Password Sementara')
             ->greeting("Halo, {$this->nama}")
-            ->line("Admin LSP telah membuatkan akun petugas TUK untuk Anda di **{$this->tuk}**. Akun ini dipakai untuk memindai E-ID Card peserta sebagai presensi pada hari pelaksanaan uji kompetensi.")
+            ->line('Admin LSP telah membuatkan akun petugas TUK untuk Anda di **'.implode(', ', $this->tuk).'**. Akun ini dipakai untuk memindai E-ID Card peserta sebagai presensi pada hari pelaksanaan uji kompetensi.')
             ->line("**Email:** {$notifiable->email}")
             ->line("**Password sementara:** `{$this->password}`")
             ->line('Sebelum bisa login, klik tombol di bawah untuk memverifikasi email dan mengaktifkan akun.')

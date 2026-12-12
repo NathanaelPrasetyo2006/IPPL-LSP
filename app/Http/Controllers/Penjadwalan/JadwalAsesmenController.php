@@ -19,6 +19,7 @@ use App\Models\Tuk;
 use App\Notifications\JadwalAsesmenDefinitif;
 use App\Notifications\JadwalAsesmenDiperbarui;
 use App\Notifications\PesertaPenugasanDitetapkan;
+use App\Support\BentrokPetugasTuk;
 use App\Support\JadwalPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -141,6 +142,8 @@ class JadwalAsesmenController extends Controller
                 ->values(),
             'asesorOptions' => $draf ? $this->asesorOptions($jadwal) : [],
             'kendalaTetapkan' => $draf ? $this->kendalaTetapkan($jadwal) : [],
+            // Petugas TUK ini yang juga memegang jadwal bersamaan di TUK lain.
+            'bentrokPetugas' => BentrokPetugasTuk::untukJadwal($jadwal),
         ]);
     }
 

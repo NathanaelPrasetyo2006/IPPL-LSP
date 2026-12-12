@@ -6,7 +6,7 @@ use App\Models\Concerns\PunyaKodeUrl;
 use Database\Factories\TukFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Tuk extends Model
@@ -44,11 +44,11 @@ class Tuk extends Model
     /**
      * Petugas yang mencatat presensi peserta di TUK ini.
      *
-     * @return HasMany<PetugasTuk, $this>
+     * @return BelongsToMany<PetugasTuk, $this>
      */
-    public function petugas(): HasMany
+    public function petugas(): BelongsToMany
     {
-        return $this->hasMany(PetugasTuk::class, 'id_tuk', 'id_tuk');
+        return $this->belongsToMany(PetugasTuk::class, 'petugas_tuk_lokasi', 'id_tuk', 'id_petugas_tuk');
     }
 
     /**

@@ -40,7 +40,7 @@ beforeEach(function () {
     $this->asesorLain = Asesor::factory()->create(['nama' => 'Ani Wijaya', 'id_user' => User::factory()->asesor()]);
 
     // Petugas yang memindai E-ID Card di TUK ini.
-    $this->petugas = PetugasTuk::factory()->create(['nama' => 'Rina Petugas', 'id_tuk' => $this->tuk->id_tuk]);
+    $this->petugas = PetugasTuk::factory()->diTuk($this->tuk)->create(['nama' => 'Rina Petugas']);
 });
 
 /**
@@ -474,7 +474,7 @@ test('attendance is only open on the day of the assessment, and the admin correc
 test('only the admin, officers of the TUK, and assessors assigned to the schedule can open it', function () {
     [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
     $asesorLuar = Asesor::factory()->create(['id_user' => User::factory()->asesor()]);
-    $petugasLuar = PetugasTuk::factory()->create();
+    $petugasLuar = PetugasTuk::factory()->diTuk()->create();
 
     $this->actingAs($asesorLuar->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertNotFound();
     $this->actingAs($peserta['citra']->dataDiri->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertForbidden();
@@ -492,7 +492,7 @@ test('only the admin, officers of the TUK, and assessors assigned to the schedul
         ->where('jadwal.data.0.hari_ini', true)
         ->where('jadwal.data.0.rekap.total', 2));
     $this->actingAs($this->petugas->user)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page
-        ->where('tuk_saya', 'TUK Sewaktu Makassar')
+        ->where('tuk_saya', ['TUK Sewaktu Makassar'])
         ->has('jadwal.data', 1)
         ->where('jadwal.data.0.rekap.total', 3));
     $this->actingAs($this->admin)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page
@@ -522,13 +522,54 @@ test('the admin is warned when the TUK of a schedule has no active officer', fun
         ->where('tuk_kekurangan.0.nama', 'TUK Sewaktu Makassar'));
 
     // Petugas yang belum mengaktifkan akunnya juga belum dihitung.
-    PetugasTuk::factory()->create(['id_tuk' => $this->tuk->id_tuk, 'id_user' => User::factory()->petugasTuk()->unverified()]);
+    PetugasTuk::factory()->diTuk($this->tuk)->create(['id_user' => User::factory()->petugasTuk()->unverified()]);
     $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")->assertInertia(fn (Assert $page) => $page->where('akses.tanpa_petugas', true));
 
-    // Petugas dari TUK lain dipindahkan untuk menutup kekurangan.
-    $cadangan = PetugasTuk::factory()->create();
-    $cadangan->update(['id_tuk' => $this->tuk->id_tuk]);
+    // Petugas TUK lain ikut memegang TUK ini untuk menutup kekurangan, tanpa melepas TUK asalnya.
+    $cadangan = PetugasTuk::factory()->diTuk()->create();
+    $cadangan->tuk()->attach($this->tuk->id_tuk);
     $this->actingAs($this->admin)->get("/pelaksanaan/{$jadwal->ulid}")->assertInertia(fn (Assert $page) => $page->where('akses.tanpa_petugas', false));
+});
+
+test('an officer holding several TUKs works the schedules of all of them, and only those', function () {
+    [$jadwal, $peserta] = jadwalDefinitif($this, ['tanggal' => today()]);
+
+    $tukGowa = Tuk::factory()->create(['nama' => 'TUK Gowa']);
+    $tukMaros = Tuk::factory()->create(['nama' => 'TUK Maros']);
+    [$jadwalGowa, $pesertaGowa] = jadwalDefinitif($this, ['id_tuk' => $tukGowa->id_tuk, 'tanggal' => today()->addDay()]);
+    [$jadwalMaros] = jadwalDefinitif($this, ['id_tuk' => $tukMaros->id_tuk, 'tanggal' => today()]);
+
+    $keliling = PetugasTuk::factory()->diTuk($this->tuk, $tukGowa)->create();
+
+    $this->actingAs($keliling->user)->get('/pelaksanaan')->assertInertia(fn (Assert $page) => $page
+        ->where('tuk_saya', ['TUK Gowa', 'TUK Sewaktu Makassar'])
+        ->has('jadwal.data', 2));
+
+    $this->actingAs($keliling->user)->get("/pelaksanaan/{$jadwal->ulid}")->assertOk();
+    $this->actingAs($keliling->user)->get("/pelaksanaan/{$jadwalGowa->ulid}")->assertOk();
+    $this->actingAs($keliling->user)->get("/pelaksanaan/{$jadwalMaros->ulid}")->assertNotFound();
+
+    $this->actingAs($keliling->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($peserta['citra'])])
+        ->assertJsonPath('hasil', 'valid');
+
+    // Peserta jadwal di TUK lain yang juga ia pegang diarahkan ke TUK tersebut.
+    $this->actingAs($keliling->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($pesertaGowa['citra'])])
+        ->assertJsonPath('hasil', 'ditolak')
+        ->assertJsonPath('peserta.nama', 'Citra Lestari')
+        ->assertJson(fn ($json) => $json->where('pesan', fn (string $pesan) => str_contains($pesan, 'di TUK Gowa'))->etc());
+
+    // Petugas yang hanya memegang TUK Makassar tidak mendapat keterangan apa pun tentang peserta Gowa.
+    $this->actingAs($this->petugas->user)->postJson("/pelaksanaan/{$jadwal->ulid}/periksa", ['kode' => isiQr($pesertaGowa['citra'])])
+        ->assertJsonPath('hasil', 'ditolak')
+        ->assertJsonPath('peserta', null);
+
+    // TUK yang dihapus dilepas dari petugas yang masih memegang TUK lain.
+    $this->actingAs($this->admin)->delete("/master/tuk/{$tukMaros->ulid}")->assertSessionHas('error');
+    $jadwalMaros->delete();
+    $tukGowaSaja = PetugasTuk::factory()->diTuk($tukMaros)->create();
+    $tukGowaSaja->tuk()->attach($tukGowa->id_tuk);
+    $this->actingAs($this->admin)->delete("/master/tuk/{$tukMaros->ulid}")->assertSessionHas('success');
+    expect($tukGowaSaja->tuk()->pluck('nama')->all())->toBe(['TUK Gowa']);
 });
 
 test('the TUK officer can open only the photo of participants at their TUK', function () {
@@ -542,7 +583,7 @@ test('the TUK officer can open only the photo of participants at their TUK', fun
 
     $this->actingAs($this->petugas->user)->get("/dokumen/permohonan/{$citra->ulid}/pas_foto")->assertOk();
     $this->actingAs($this->petugas->user)->get("/dokumen/permohonan/{$citra->ulid}/ktp")->assertForbidden();
-    $this->actingAs(PetugasTuk::factory()->create()->user)->get("/dokumen/permohonan/{$citra->ulid}/pas_foto")->assertForbidden();
+    $this->actingAs(PetugasTuk::factory()->diTuk()->create()->user)->get("/dokumen/permohonan/{$citra->ulid}/pas_foto")->assertForbidden();
 
     // Peserta yang belum dijadwalkan.
     $this->actingAs($this->petugas->user)->get('/dokumen/permohonan/'.pesertaPelaksanaan($this, 'Gita')->ulid.'/pas_foto')->assertForbidden();

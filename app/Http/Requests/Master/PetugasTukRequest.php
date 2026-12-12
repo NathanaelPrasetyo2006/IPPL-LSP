@@ -21,8 +21,9 @@ class PetugasTukRequest extends FormRequest
 
         return [
             'nama' => ['required', 'string', 'max:255'],
-            // Hanya TUK yang masih aktif; TUK yang sudah dihapus tidak lagi punya jadwal baru.
-            'id_tuk' => ['required', 'integer', Rule::exists('tuk', 'id_tuk')->whereNull('deleted_at')],
+            // Satu petugas boleh memegang beberapa TUK, minimal satu. Hanya TUK yang masih aktif.
+            'tuk' => ['required', 'array', 'min:1'],
+            'tuk.*' => ['integer', 'distinct', Rule::exists('tuk', 'id_tuk')->whereNull('deleted_at')],
             'no_telp' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9]{8,15}$/'],
             'email' => [
                 'required',
@@ -42,7 +43,8 @@ class PetugasTukRequest extends FormRequest
     {
         return [
             'nama' => 'nama petugas',
-            'id_tuk' => 'TUK',
+            'tuk' => 'TUK',
+            'tuk.*' => 'TUK',
             'no_telp' => 'no. telepon',
             'email' => 'email',
         ];
@@ -54,8 +56,9 @@ class PetugasTukRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'id_tuk.required' => 'Pilih TUK tempat petugas bertugas.',
-            'id_tuk.exists' => 'TUK yang dipilih tidak ditemukan atau sudah dihapus.',
+            'tuk.required' => 'Pilih minimal satu TUK tempat petugas bertugas.',
+            'tuk.min' => 'Pilih minimal satu TUK tempat petugas bertugas.',
+            'tuk.*.exists' => 'Salah satu TUK yang dipilih tidak ditemukan atau sudah dihapus.',
             'no_telp.regex' => 'No. telepon hanya berisi angka (8–15 digit), boleh diawali +.',
             'email.unique' => 'Email :input sudah terdaftar sebagai akun lain.',
         ];

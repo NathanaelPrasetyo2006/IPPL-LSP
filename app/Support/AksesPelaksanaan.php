@@ -13,8 +13,8 @@ use App\Models\User;
 /**
  * Hak akses satu pengguna pada pelaksanaan satu jadwal uji.
  *
- * - Petugas TUK mencatat presensi (pindai E-ID Card atau manual) semua kelompok pada jadwal di TUK-nya,
- *   hanya pada hari pelaksanaan.
+ * - Petugas TUK mencatat presensi (pindai E-ID Card atau manual) semua kelompok pada jadwal di TUK yang
+ *   ia pegang (boleh lebih dari satu TUK), hanya pada hari pelaksanaan.
  * - Admin LSP memantau semua jadwal secara langsung dan tidak memindai; ia hanya bisa mengoreksi catatan
  *   dari daftar setelah hari pelaksanaan lewat (mis. dari daftar hadir kertas).
  * - Asesor hanya melihat kehadiran kelompoknya sendiri, dan hanya bila ia menerima penugasan pada jadwal itu.
@@ -52,7 +52,7 @@ final class AksesPelaksanaan
         $petugas = $user->petugasTuk;
 
         // Jadwal yang masih draf belum boleh dilaksanakan; bagi petugas sama dengan tidak ada.
-        abort_unless($petugas && $petugas->id_tuk === $jadwal->id_tuk && $jadwal->isDefinitif(), 404);
+        abort_unless($petugas && $jadwal->isDefinitif() && $petugas->bertugasDi($jadwal->id_tuk), 404);
 
         return new self($jadwal, $user, UserRole::PetugasTuk, petugas: $petugas);
     }

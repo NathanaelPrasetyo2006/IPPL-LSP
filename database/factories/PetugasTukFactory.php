@@ -21,9 +21,18 @@ class PetugasTukFactory extends Factory
     {
         return [
             'id_user' => User::factory()->petugasTuk(),
-            'id_tuk' => Tuk::factory(),
             'nama' => fake()->name(),
             'no_telp' => '08'.fake()->numerify('##########'),
         ];
+    }
+
+    /**
+     * Petugas yang memegang TUK tersebut; tanpa argumen, satu TUK baru dibuatkan.
+     */
+    public function diTuk(Tuk ...$tuk): static
+    {
+        return $this->afterCreating(function (PetugasTuk $petugas) use ($tuk) {
+            $petugas->tuk()->sync(collect($tuk ?: [Tuk::factory()->create()])->pluck('id_tuk'));
+        });
     }
 }

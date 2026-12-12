@@ -10,7 +10,7 @@ const ID_TOAST_VALIDASI = 'validasi-form';
 const MAKS_FRAME = 10;
 
 /**
- * Pesan flash dari server (session success/error/status) ditampilkan sebagai toast.
+ * Pesan flash dari server (session success/error/warning/status) ditampilkan sebagai toast.
  * Tiap flash membawa id unik dari HandleInertiaRequests, jadi flash yang ikut terbawa
  * pada partial reload atau render ulang tidak muncul dua kali.
  */
@@ -29,6 +29,11 @@ export function tampilkanFlash(flash: Flash | null | undefined): void {
 
     if (flash.success) {
         toast.success(flash.success);
+    }
+
+    if (flash.warning) {
+        // Peringatan dibiarkan lebih lama karena biasanya perlu ditindaklanjuti.
+        toast.warning(flash.warning, { duration: 10000 });
     }
 
     if (flash.status) {

@@ -1,24 +1,26 @@
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type PilihanTuk } from '@/types';
 import { Link } from '@inertiajs/react';
-import { MailCheck } from 'lucide-react';
-import { FormEventHandler } from 'react';
+import { MailCheck, Search } from 'lucide-react';
+import { FormEventHandler, useMemo, useState } from 'react';
 
 export type PetugasTukFormData = {
     nama: string;
-    id_tuk: string;
+    /** Id TUK yang dipegang petugas; minimal satu. */
+    tuk: number[];
     no_telp: string;
     email: string;
 };
 
 interface PetugasTukFormProps {
     data: PetugasTukFormData;
-    setData: (key: keyof PetugasTukFormData, value: string) => void;
-    errors: Partial<Record<keyof PetugasTukFormData, string>>;
+    setData: <K extends keyof PetugasTukFormData>(key: K, value: PetugasTukFormData[K]) => void;
+    /** Galat per TUK (mis. "tuk.0") ikut ditampilkan di bawah daftar TUK. */
+    errors: Partial<Record<string, string>>;
     processing: boolean;
     onSubmit: FormEventHandler;
     submitLabel: string;
@@ -28,6 +30,20 @@ interface PetugasTukFormProps {
 }
 
 export default function PetugasTukForm({ data, setData, errors, processing, onSubmit, submitLabel, pilihanTuk, notice }: PetugasTukFormProps) {
+    const [cariTuk, setCariTuk] = useState('');
+
+    const tukTampil = useMemo(() => {
+        const kata = cariTuk.trim().toLowerCase();
+
+        return kata ? pilihanTuk.filter((tuk) => tuk.nama.toLowerCase().includes(kata)) : pilihanTuk;
+    }, [pilihanTuk, cariTuk]);
+
+    const galatTuk = errors.tuk ?? Object.entries(errors).find(([kunci]) => kunci.startsWith('tuk.'))?.[1];
+
+    const aturTuk = (idTuk: number, dipilih: boolean) => {
+        setData('tuk', dipilih ? [...data.tuk, idTuk] : data.tuk.filter((id) => id !== idTuk));
+    };
+
     return (
         <form onSubmit={onSubmit} className="bg-card max-w-3xl rounded-xl border shadow-xs">
             <div className="space-y-6 p-6">
@@ -49,33 +65,59 @@ export default function PetugasTukForm({ data, setData, errors, processing, onSu
 
                         <InputError message={errors.nama} />
                     </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="id_tuk" required>
-                            TUK
-                        </Label>
-
-                        <Select value={data.id_tuk} onValueChange={(value) => setData('id_tuk', value)}>
-                            <SelectTrigger id="id_tuk" aria-invalid={errors.id_tuk ? true : undefined}>
-                                <SelectValue placeholder={pilihanTuk.length > 0 ? 'Pilih TUK' : 'Belum ada TUK'} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {pilihanTuk.map((tuk) => (
-                                    <SelectItem key={tuk.id_tuk} value={String(tuk.id_tuk)}>
-                                        {tuk.nama}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-
-                        <p className="text-muted-foreground text-xs">
-                            Petugas hanya bisa membuka jadwal dan mencatat presensi di TUK ini. Pindahkan ke TUK lain bila ada yang kekurangan
-                            petugas.
-                        </p>
-
-                        <InputError message={errors.id_tuk} />
-                    </div>
                 </div>
+
+                <fieldset className="grid gap-2">
+                    <legend className="mb-2 text-sm leading-none font-medium">
+                        TUK yang dipegang <span className="text-destructive">*</span>
+                    </legend>
+
+                    {pilihanTuk.length > 6 && (
+                        <div className="relative">
+                            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                            <Input
+                                value={cariTuk}
+                                onChange={(e) => setCariTuk(e.target.value)}
+                                placeholder="Cari TUK..."
+                                className="pl-9"
+                                aria-label="Cari TUK"
+                            />
+                        </div>
+                    )}
+
+                    <div className="max-h-64 overflow-y-auto rounded-lg border">
+                        {pilihanTuk.length === 0 && <p className="text-muted-foreground p-4 text-sm">Belum ada TUK. Tambahkan TUK lebih dulu.</p>}
+                        {pilihanTuk.length > 0 && tukTampil.length === 0 && (
+                            <p className="text-muted-foreground p-4 text-sm">Tidak ada TUK yang cocok.</p>
+                        )}
+                        <ul className="divide-y">
+                            {tukTampil.map((tuk) => {
+                                const id = `tuk-${tuk.id_tuk}`;
+
+                                return (
+                                    <li key={tuk.id_tuk}>
+                                        <label htmlFor={id} className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm">
+                                            <Checkbox
+                                                id={id}
+                                                checked={data.tuk.includes(tuk.id_tuk)}
+                                                onCheckedChange={(checked) => aturTuk(tuk.id_tuk, checked === true)}
+                                            />
+                                            {tuk.nama}
+                                        </label>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+
+                    <p className="text-muted-foreground text-xs">
+                        {data.tuk.length > 0 ? `${data.tuk.length} TUK dipilih. ` : ''}
+                        Petugas hanya bisa membuka jadwal dan mencatat presensi di TUK yang dipilih. Satu petugas boleh memegang beberapa TUK yang
+                        jadwalnya tidak bersamaan.
+                    </p>
+
+                    <InputError message={galatTuk} />
+                </fieldset>
 
                 <div className="grid gap-6 md:grid-cols-2">
                     <div className="grid gap-2">

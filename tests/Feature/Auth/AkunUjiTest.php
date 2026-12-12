@@ -51,7 +51,7 @@ test('switching role opens the pages of each role', function () {
 
     $this->post('/akun-uji/peran/petugas_tuk');
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('auth.user.role', 'petugas_tuk')->where('auth.user.name', 'Petugas TUK Uji'));
-    $this->get('/pelaksanaan')->assertOk()->assertInertia(fn ($page) => $page->where('tuk_saya', 'TUK Uji'));
+    $this->get('/pelaksanaan')->assertOk()->assertInertia(fn ($page) => $page->where('tuk_saya', ['TUK Uji']));
 
     $this->post('/akun-uji/peran/asesi');
     $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('auth.user.role', 'asesi')->where('auth.user.name', 'Asesi Uji'));
@@ -131,13 +131,16 @@ test('the setup command is safe to run again and keeps existing data', function 
         ->and(Asesor::query()->where('id_user', $user->id_user)->count())->toBe(1)
         ->and(DataDiri::query()->where('id_user', $user->id_user)->sole()->nama_lengkap)->toBe('Nama Lama')
         // Belum ada TUK, jadi data petugas TUK menyusul saat perintah dijalankan lagi.
-        ->and(PetugasTuk::query()->where('id_user', $user->id_user)->exists())->toBeFalse();
+        ->and(PetugasTuk::query()->where('id_user', $user->id_user)->sole()->tuk()->exists())->toBeFalse();
 
-    $tuk = Tuk::factory()->create();
+    // Setelah ada TUK, petugas uji memegang semua TUK; TUK baru sesudahnya tidak ditambahkan diam-diam.
+    $tuk = Tuk::factory()->count(2)->create();
     $this->artisan('akun-uji:siapkan')->assertSuccessful();
+    Tuk::factory()->create();
     $this->artisan('akun-uji:siapkan')->assertSuccessful();
 
-    expect(PetugasTuk::query()->where('id_user', $user->id_user)->sole()->id_tuk)->toBe($tuk->id_tuk);
+    expect(PetugasTuk::query()->where('id_user', $user->id_user)->sole()->tuk()->pluck('tuk.id_tuk')->sort()->values()->all())
+        ->toBe($tuk->pluck('id_tuk')->sort()->values()->all());
 });
 
 test('the setup command requires the email to be configured', function () {

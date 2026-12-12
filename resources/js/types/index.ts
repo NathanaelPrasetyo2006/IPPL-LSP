@@ -40,6 +40,7 @@ export interface Flash {
     id?: string | null;
     success?: string | null;
     error?: string | null;
+    warning?: string | null;
     status?: string | null;
 }
 
@@ -128,8 +129,17 @@ export interface PetugasTukAccount {
     nama: string;
     no_telp: string | null;
     email: string | null;
-    tuk: string | null;
+    /** Nama TUK yang dipegang, urut abjad. */
+    tuk: string[];
     status: PetugasTukStatus;
+    /** Pasangan jadwal bersamaan di TUK berbeda yang sama-sama dipegang petugas ini. */
+    bentrok: BentrokJadwalPetugas[];
+}
+
+/** Dua jadwal pada tanggal yang sama dan jam beririsan di TUK berbeda (BentrokPetugasTuk::tampilkan). */
+export interface BentrokJadwalPetugas {
+    tanggal: string;
+    jadwal: JadwalBentrok[];
 }
 
 /** Pilihan TUK pada formulir akun petugas. */
@@ -499,6 +509,21 @@ export interface KelompokPelaksanaan {
     ruang_kelompok: string | null;
     asesor: { nama: string; no_reg: string };
     rekap: RekapPresensi;
+}
+
+/** Ringkasan jadwal yang menabrak jadwal lain, dari BentrokPetugasTuk. */
+export interface JadwalBentrok {
+    ulid: string;
+    tuk: string;
+    waktu: string;
+    skema: string;
+}
+
+/** Petugas TUK suatu jadwal yang juga memegang jadwal bersamaan di TUK lain (BentrokPetugasTuk::untukJadwal). */
+export interface BentrokPetugasJadwal {
+    petugas: { nama: string; jadwal: JadwalBentrok[] }[];
+    /** Semua petugas TUK ini bentrok: tidak ada yang pasti bisa hadir. */
+    tanpa_petugas_bebas: boolean;
 }
 
 /** Hasil validasi QR E-ID Card dari PresensiController::periksa. */

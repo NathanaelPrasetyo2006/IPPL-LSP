@@ -69,13 +69,15 @@ class HandleInertiaRequests extends Middleware
      * Pesan flash yang ditampilkan sebagai toast. Id unik per respons supaya toast yang sama
      * tidak muncul dua kali saat props lama ikut terbawa (partial reload, render ulang).
      *
-     * @return array{id: string|null, success: mixed, error: mixed, status: mixed}
+     * @return array{id: string|null, success: mixed, error: mixed, warning: mixed, status: mixed}
      */
     private function flash(Request $request): array
     {
         $pesan = [
             'success' => $request->session()->get('success'),
             'error' => $request->session()->get('error'),
+            // Berhasil, tetapi ada hal yang perlu diperhatikan (mis. jadwal petugas bentrok).
+            'warning' => $request->session()->get('warning'),
             'status' => $request->session()->get('status'),
         ];
 

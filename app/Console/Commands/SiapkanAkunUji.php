@@ -51,14 +51,17 @@ class SiapkanAkunUji extends Command
             Asesor::query()->firstOrCreate(['id_user' => $user->id_user], ['nama' => 'Asesor Uji', 'no_reg' => "UJI-ASESOR-{$user->id_user}"]);
             DataDiri::query()->firstOrCreate(['id_user' => $user->id_user], ['nama_lengkap' => 'Asesi Uji', 'no_telp' => '081234567890']);
 
-            // Petugas TUK harus terikat ke satu TUK; TUK-nya bisa dipindah dari menu Akun Petugas TUK.
-            if (! PetugasTuk::query()->where('id_user', $user->id_user)->exists() && ($tuk = Tuk::query()->orderBy('id_tuk')->first())) {
-                PetugasTuk::create(['id_user' => $user->id_user, 'id_tuk' => $tuk->id_tuk, 'nama' => 'Petugas TUK Uji']);
+            // Petugas uji memegang semua TUK supaya presensi di lokasi mana pun bisa dicoba; TUK yang
+            // sudah diatur dari menu Akun Petugas TUK tidak diubah lagi.
+            $petugas = PetugasTuk::query()->firstOrCreate(['id_user' => $user->id_user], ['nama' => 'Petugas TUK Uji']);
+
+            if (! $petugas->tuk()->exists()) {
+                $petugas->tuk()->sync(Tuk::query()->pluck('id_tuk'));
             }
         });
 
-        if (! PetugasTuk::query()->whereHas('user', fn ($q) => $q->where('email', $email))->exists()) {
-            $this->warn('Belum ada TUK, jadi peran Petugas TUK akun uji belum disiapkan. Tambahkan TUK lalu jalankan perintah ini lagi.');
+        if (! PetugasTuk::query()->whereHas('user', fn ($q) => $q->where('email', $email))->whereHas('tuk')->exists()) {
+            $this->warn('Belum ada TUK, jadi peran Petugas TUK akun uji belum memegang TUK. Tambahkan TUK lalu jalankan perintah ini lagi.');
         }
 
         $this->info("Akun uji siap: {$email}");

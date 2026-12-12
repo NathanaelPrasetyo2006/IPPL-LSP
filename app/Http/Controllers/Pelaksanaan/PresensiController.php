@@ -54,11 +54,11 @@ class PresensiController extends Controller
         $peserta = $kartu?->permohonan?->pesertaJadwal;
         $jadwalLain = $peserta?->id_jadwal !== $jadwal->id_jadwal ? $peserta?->jadwal : null;
 
-        // Peserta yang salah masuk jadwal di TUK yang sama boleh diarahkan, karena petugas memang
-        // memegang jadwal itu juga. Selain itu, kartu yang tidak dikenal dan kartu peserta lain dijawab
-        // sama persis, supaya nomor kartu yang berurutan tidak bisa dicoba satu per satu untuk
+        // Peserta yang salah masuk jadwal lain di TUK yang juga dipegang petugas ini boleh diarahkan,
+        // karena petugas memang memegang jadwal itu. Selain itu, kartu yang tidak dikenal dan kartu peserta
+        // lain dijawab sama persis, supaya nomor kartu yang berurutan tidak bisa dicoba satu per satu untuk
         // mengumpulkan identitas dan jadwal asesi lain.
-        $bisaDiarahkan = $jadwalLain?->isDefinitif() && $jadwalLain->id_tuk === $jadwal->id_tuk;
+        $bisaDiarahkan = $jadwalLain?->isDefinitif() && (bool) $akses->petugas?->bertugasDi($jadwalLain->id_tuk);
 
         if ($peserta === null || ($jadwalLain !== null && ! $bisaDiarahkan)) {
             return $this->hasil('ditolak', self::BUKAN_PESERTA);
@@ -72,7 +72,9 @@ class PresensiController extends Controller
         }
 
         if ($jadwalLain !== null) {
-            return $this->hasil('ditolak', "Peserta ini bukan peserta jadwal ini. Ia terjadwal pada {$jadwalLain->tanggalLengkap()}, {$jadwalLain->waktu()} (skema {$jadwalLain->skema->judul}). Arahkan peserta ke jadwal tersebut.", $identitas);
+            $lokasi = $jadwalLain->id_tuk === $jadwal->id_tuk ? '' : " di {$jadwalLain->tuk->nama}";
+
+            return $this->hasil('ditolak', "Peserta ini bukan peserta jadwal ini. Ia terjadwal pada {$jadwalLain->tanggalLengkap()}, {$jadwalLain->waktu()}{$lokasi} (skema {$jadwalLain->skema->judul}). Arahkan peserta ke jadwal tersebut.", $identitas);
         }
 
         $peserta->load(PelaksanaanPresenter::RELASI_PESERTA)->setRelation('jadwal', $jadwal);

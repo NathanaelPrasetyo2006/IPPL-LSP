@@ -42,7 +42,7 @@ function passwordPetugasDariEmail(User $user): ?string
 
 test('admin creates a TUK officer bound to one TUK and an activation email is sent', function () {
     $this->actingAs($this->admin)
-        ->post('/master/petugas-tuk', ['nama' => ' Rina Petugas ', 'id_tuk' => $this->tuk->id_tuk, 'no_telp' => '0812-3456-7890', 'email' => 'Rina@Example.com'])
+        ->post('/master/petugas-tuk', ['nama' => ' Rina Petugas ', 'tuk' => [$this->tuk->id_tuk, $this->tukLain->id_tuk], 'no_telp' => '0812-3456-7890', 'email' => 'Rina@Example.com'])
         ->assertRedirect(route('master.petugas-tuk.index'))
         ->assertSessionHas('success');
 
@@ -53,16 +53,16 @@ test('admin creates a TUK officer bound to one TUK and an activation email is se
         ->and($user->must_change_password)->toBeTrue()
         ->and($user->petugasTuk->nama)->toBe('Rina Petugas')
         ->and($user->petugasTuk->no_telp)->toBe('081234567890')
-        ->and($user->petugasTuk->id_tuk)->toBe($this->tuk->id_tuk);
+        ->and($user->petugasTuk->tuk()->orderBy('nama')->pluck('nama')->all())->toBe(['TUK Gowa', 'TUK Sewaktu Makassar']);
 
     $mail = Notification::sent($user, PetugasTukVerifikasiAkun::class)->first()->toMail($user);
-    expect(implode("\n", $mail->introLines))->toContain('TUK Sewaktu Makassar')->toContain('Password sementara')
+    expect(implode("\n", $mail->introLines))->toContain('TUK Gowa, TUK Sewaktu Makassar')->toContain('Password sementara')
         ->and($mail->actionUrl)->toContain('/petugas-tuk/verifikasi/');
 });
 
 test('the officer logs in through the TUK officer portal only after verifying the email', function () {
     $this->actingAs($this->admin)
-        ->post('/master/petugas-tuk', ['nama' => 'Rina Petugas', 'id_tuk' => $this->tuk->id_tuk, 'email' => 'rina@example.com']);
+        ->post('/master/petugas-tuk', ['nama' => 'Rina Petugas', 'tuk' => [$this->tuk->id_tuk], 'email' => 'rina@example.com']);
     auth()->logout();
 
     $user = User::firstWhere('email', 'rina@example.com');
@@ -91,7 +91,7 @@ test('activation links cannot be swapped between assessors and TUK officers', fu
 });
 
 test('a TUK officer only reaches the attendance pages', function () {
-    $petugas = PetugasTuk::factory()->create(['id_tuk' => $this->tuk->id_tuk]);
+    $petugas = PetugasTuk::factory()->diTuk($this->tuk)->create();
 
     $this->actingAs($petugas->user)->get('/pelaksanaan')->assertOk();
     $this->actingAs($petugas->user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
@@ -103,29 +103,35 @@ test('a TUK officer only reaches the attendance pages', function () {
     }
 });
 
-test('admin moves an officer to another TUK and the officer is notified', function () {
-    $petugas = PetugasTuk::factory()->create(['nama' => 'Rina Petugas', 'id_tuk' => $this->tuk->id_tuk]);
-    $emailLama = $petugas->user->email;
+test('admin adds and removes TUKs of an officer and the officer is notified', function () {
+    $petugas = PetugasTuk::factory()->diTuk($this->tuk)->create(['nama' => 'Rina Petugas']);
+    $data = ['nama' => 'Rina Petugas', 'no_telp' => $petugas->no_telp, 'email' => $petugas->user->email];
+    $url = "/master/petugas-tuk/{$petugas->ulid}";
 
-    $this->actingAs($this->admin)
-        ->put("/master/petugas-tuk/{$petugas->ulid}", ['nama' => 'Rina Petugas', 'id_tuk' => $this->tukLain->id_tuk, 'no_telp' => $petugas->no_telp, 'email' => $emailLama])
-        ->assertSessionHas('success');
-
-    expect($petugas->fresh()->id_tuk)->toBe($this->tukLain->id_tuk);
+    // Ikut memegang TUK lain tanpa melepas TUK asal.
+    $this->actingAs($this->admin)->put($url, [...$data, 'tuk' => [$this->tuk->id_tuk, $this->tukLain->id_tuk]])->assertSessionHas('success');
+    expect($petugas->tuk()->count())->toBe(2);
 
     Notification::assertSentTo($petugas->user, DataAkunPetugasTukDiperbarui::class, function ($n) use ($petugas) {
         return str_contains($n->toArray($petugas->user)['pesan'], 'tuk');
     });
 
+    // Tidak boleh tanpa TUK sama sekali.
+    $this->actingAs($this->admin)->put($url, [...$data, 'tuk' => []])->assertSessionHasErrors('tuk');
+    expect($petugas->tuk()->count())->toBe(2);
+
+    // Dipindah sepenuhnya ke TUK lain.
+    $this->actingAs($this->admin)->put($url, [...$data, 'tuk' => [$this->tukLain->id_tuk]])->assertSessionHas('success');
+    expect($petugas->tuk()->pluck('nama')->all())->toBe(['TUK Gowa']);
+
     // TUK yang sudah dihapus tidak bisa dipilih.
-    $this->tukLain->delete();
-    $this->actingAs($this->admin)
-        ->put("/master/petugas-tuk/{$petugas->ulid}", ['nama' => 'Rina Petugas', 'id_tuk' => $this->tukLain->id_tuk, 'email' => $emailLama])
-        ->assertSessionHasErrors('id_tuk');
+    $tukHapus = Tuk::factory()->create();
+    $tukHapus->delete();
+    $this->actingAs($this->admin)->put($url, [...$data, 'tuk' => [$this->tukLain->id_tuk, $tukHapus->id_tuk]])->assertSessionHasErrors('tuk.1');
 });
 
 test('deactivating an officer logs them out and blocks login until reactivated', function () {
-    $petugas = PetugasTuk::factory()->create(['id_tuk' => $this->tuk->id_tuk]);
+    $petugas = PetugasTuk::factory()->diTuk($this->tuk)->create();
     $petugas->user->forceFill(['password' => 'password'])->save();
 
     $this->actingAs($this->admin)->post("/master/petugas-tuk/{$petugas->ulid}/nonaktifkan")->assertSessionHas('success');
@@ -145,8 +151,8 @@ test('deactivating an officer logs them out and blocks login until reactivated',
 });
 
 test('an officer who has recorded attendance cannot be deleted', function () {
-    $petugas = PetugasTuk::factory()->create(['id_tuk' => $this->tuk->id_tuk]);
-    $baru = PetugasTuk::factory()->create(['id_tuk' => $this->tuk->id_tuk, 'id_user' => User::factory()->petugasTuk()->unverified()]);
+    $petugas = PetugasTuk::factory()->diTuk($this->tuk)->create();
+    $baru = PetugasTuk::factory()->diTuk($this->tuk)->create(['id_user' => User::factory()->petugasTuk()->unverified()]);
 
     $skema = SkemaSertifikasi::factory()->create();
     $periode = PeriodePendaftaran::factory()->create();
@@ -170,15 +176,15 @@ test('an officer who has recorded attendance cannot be deleted', function () {
 });
 
 test('a TUK that still has officers cannot be deleted', function () {
-    PetugasTuk::factory()->create(['id_tuk' => $this->tuk->id_tuk]);
+    PetugasTuk::factory()->diTuk($this->tuk)->create();
 
     $this->actingAs($this->admin)->delete("/master/tuk/{$this->tuk->ulid}")->assertSessionHas('error');
     expect($this->tuk->fresh()->trashed())->toBeFalse();
 });
 
 test('the officer list shows status per account and can be filtered by TUK', function () {
-    PetugasTuk::factory()->create(['nama' => 'Ani', 'id_tuk' => $this->tuk->id_tuk]);
-    PetugasTuk::factory()->create(['nama' => 'Budi', 'id_tuk' => $this->tukLain->id_tuk, 'id_user' => User::factory()->petugasTuk()->unverified()]);
+    PetugasTuk::factory()->diTuk($this->tuk)->create(['nama' => 'Ani']);
+    PetugasTuk::factory()->diTuk($this->tukLain)->create(['nama' => 'Budi', 'id_user' => User::factory()->petugasTuk()->unverified()]);
 
     $this->actingAs($this->admin)->get('/master/petugas-tuk')
         ->assertInertia(fn (Assert $page) => $page

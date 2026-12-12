@@ -213,7 +213,7 @@ class PermohonanSertifikasi extends Model
     }
 
     /**
-     * Peserta ini terjadwal (jadwal definitif) di TUK tempat petugas bertugas, mis. supaya petugas
+     * Peserta ini terjadwal (jadwal definitif) di salah satu TUK yang dipegang petugas, mis. supaya petugas
      * bisa mencocokkan pas foto saat presensi.
      */
     public function dipresensiOleh(?PetugasTuk $petugas): bool
@@ -224,7 +224,7 @@ class PermohonanSertifikasi extends Model
 
         $jadwal = $this->pesertaJadwal()->with('jadwal')->first()?->jadwal;
 
-        return $jadwal !== null && $jadwal->isDefinitif() && $jadwal->id_tuk === $petugas->id_tuk;
+        return $jadwal !== null && $jadwal->isDefinitif() && $petugas->bertugasDi($jadwal->id_tuk);
     }
 
     /**

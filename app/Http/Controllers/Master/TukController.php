@@ -10,6 +10,7 @@ use App\Models\Tuk;
 use App\Notifications\LokasiTukDiperbarui;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -168,14 +169,18 @@ class TukController extends Controller
             return back()->with('error', "Lokasi TUK ini masih dipakai {$jadwalMendatang} jadwal asesmen mendatang. Pindahkan atau hapus jadwal tersebut sebelum menghapus TUK.");
         }
 
-        // Petugas yang tertinggal di TUK terhapus tidak lagi bisa membuka jadwal mana pun.
-        $petugas = $tuk->petugas()->count();
+        // Petugas yang hanya memegang TUK ini akan kehilangan semua jadwalnya; petugas yang juga
+        // memegang TUK lain cukup dilepas dari TUK ini.
+        $petugasTunggal = $tuk->petugas()->has('tuk', '=', 1)->count();
 
-        if ($petugas > 0) {
-            return back()->with('error', "Lokasi TUK ini masih memiliki {$petugas} akun petugas TUK. Pindahkan petugas ke TUK lain atau hapus akunnya sebelum menghapus TUK.");
+        if ($petugasTunggal > 0) {
+            return back()->with('error', "Lokasi TUK ini satu-satunya TUK bagi {$petugasTunggal} akun petugas TUK. Tambahkan TUK lain ke petugas tersebut atau hapus akunnya sebelum menghapus TUK.");
         }
 
-        $tuk->delete();
+        DB::transaction(function () use ($tuk) {
+            $tuk->petugas()->detach();
+            $tuk->delete();
+        });
 
         return to_route('master.tuk.index')
             ->with('success', 'Lokasi TUK berhasil dihapus.');

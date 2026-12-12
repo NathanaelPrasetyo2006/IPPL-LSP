@@ -1,4 +1,5 @@
 import InputError from '@/components/input-error';
+import BentrokPetugasAlert from '@/components/pelaksanaan/bentrok-petugas-alert';
 import PemindaiQr from '@/components/pelaksanaan/pemindai-qr';
 import { KehadiranBadge } from '@/components/pendaftaran/status-badge';
 import { Button } from '@/components/ui/button';
@@ -13,8 +14,10 @@ import { eksporPresensi } from '@/lib/ekspor-presensi';
 import { pesanStatusHttp } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
+    type BentrokPetugasJadwal,
     type BreadcrumbItem,
     type HasilPeriksaQr,
+    type JadwalBentrok,
     type JadwalRingkas,
     type Kehadiran,
     type KelompokPelaksanaan,
@@ -25,6 +28,7 @@ import {
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import {
     ArrowLeft,
+    CalendarX2,
     CircleAlert,
     CircleCheck,
     CircleX,
@@ -64,6 +68,10 @@ interface ShowProps {
         bisa_ekspor: boolean;
         /** Hanya admin: TUK jadwal ini belum punya petugas yang siap memindai. */
         tanpa_petugas: boolean;
+        /** Hanya admin: petugas TUK ini yang juga memegang jadwal bersamaan di TUK lain. */
+        bentrok_petugas: BentrokPetugasJadwal | null;
+        /** Hanya petugas: jadwalnya sendiri di TUK lain yang bersamaan dengan jadwal ini. */
+        bentrok_saya: JadwalBentrok[] | null;
     };
     kelompok: KelompokPelaksanaan[];
     peserta: PesertaPelaksanaan[];
@@ -322,12 +330,34 @@ export default function ShowPelaksanaan({ jadwal, akses, kelompok, peserta, reka
                             <MapPinOff className="mt-0.5 size-4 shrink-0" />
                             <span>
                                 {jadwal.tuk.nama} belum punya petugas TUK yang aktif. Tanpa petugas, E-ID Card peserta tidak bisa dipindai pada hari
-                                pelaksanaan. Buat akun petugas atau pindahkan petugas dari TUK lain.
+                                pelaksanaan. Buat akun petugas, atau tambahkan TUK ini ke petugas yang sudah ada.
                             </span>
                         </p>
                         <Button variant="outline" size="sm" className="shrink-0 bg-white/70 dark:bg-transparent" asChild>
                             <Link href={route('master.petugas-tuk.index')}>Kelola petugas TUK</Link>
                         </Button>
+                    </div>
+                )}
+
+                {akses.bentrok_petugas && <BentrokPetugasAlert bentrok={akses.bentrok_petugas} tuk={jadwal.tuk.nama} />}
+
+                {akses.bentrok_saya && (
+                    <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                        <CalendarX2 className="mt-0.5 size-4 shrink-0" />
+                        <div>
+                            <p className="font-medium">Anda juga memegang jadwal lain pada jam yang sama</p>
+                            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                                {akses.bentrok_saya.map((j) => (
+                                    <li key={j.ulid}>
+                                        <Link href={route('pelaksanaan.show', j.ulid)} className="font-medium underline-offset-2 hover:underline">
+                                            {j.tuk}
+                                        </Link>{' '}
+                                        · {j.waktu} · {j.skema}
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="mt-1">Koordinasikan dengan admin LSP siapa yang memindai di masing-masing TUK.</p>
+                        </div>
                     </div>
                 )}
 

@@ -8,10 +8,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type Paginated, type PetugasTukAccount, type PetugasTukStatus, type PilihanTuk } from '@/types';
+import {
+    type BentrokJadwalPetugas,
+    type BreadcrumbItem,
+    type Paginated,
+    type PetugasTukAccount,
+    type PetugasTukStatus,
+    type PilihanTuk,
+} from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import {
     Ban,
+    CalendarX2,
     CircleCheck,
     KeyRound,
     LoaderCircle,
@@ -46,6 +54,8 @@ interface IndexProps {
     pilihan_tuk: PilihanTuk[];
     stats: { total: number; siap: number; menunggu_verifikasi: number; nonaktif: number };
     tuk_kekurangan: TukKekurangan[];
+    /** Petugas yang memegang jadwal bersamaan di TUK berbeda, dari semua halaman. */
+    petugas_bentrok: { ulid: string; nama: string; bentrok: BentrokJadwalPetugas[] }[];
 }
 
 const SEMUA = 'semua';
@@ -89,7 +99,10 @@ function StatusBadge({ status }: { status: PetugasTukStatus }) {
     );
 }
 
-export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, tuk_kekurangan }: IndexProps) {
+/** Mis. "Sen, 14 Des 2026: TUK A 08.00–12.00 WITA ↔ TUK B 09.00–11.00 WITA". */
+const uraianBentrok = (b: BentrokJadwalPetugas) => `${b.tanggal}: ${b.jadwal.map((j) => `${j.tuk} ${j.waktu}`).join(' ↔ ')}`;
+
+export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, tuk_kekurangan, petugas_bentrok }: IndexProps) {
     const getInitials = useInitials();
 
     const [search, setSearch] = useState(filters.search);
@@ -157,8 +170,8 @@ export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, 
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Akun Petugas TUK</h1>
                         <p className="text-muted-foreground mt-1 text-sm">
-                            Petugas memindai E-ID Card peserta untuk presensi pada hari pelaksanaan. Satu petugas bertugas di satu TUK; satu TUK boleh
-                            punya beberapa petugas.
+                            Petugas memindai E-ID Card peserta untuk presensi pada hari pelaksanaan. Satu petugas boleh memegang beberapa TUK, dan
+                            satu TUK boleh punya beberapa petugas.
                         </p>
                     </div>
 
@@ -178,7 +191,7 @@ export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, 
                         </p>
                         <p className="mt-1">
                             Tanpa petugas, presensi di TUK tersebut tidak bisa dicatat pada hari pelaksanaan (admin hanya bisa mengoreksi setelah
-                            harinya lewat). Buat akun petugas baru, atau pindahkan petugas dari TUK lain lewat tombol ubah.
+                            harinya lewat). Buat akun petugas baru, atau tambahkan TUK ini ke petugas yang sudah ada lewat tombol ubah.
                         </p>
                         <ul className="mt-3 grid gap-2 md:grid-cols-2">
                             {tuk_kekurangan.map((tuk) => (
@@ -197,6 +210,39 @@ export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, 
                                         <Link href={route('master.petugas-tuk.create', { tuk: tuk.id_tuk })}>
                                             <Plus />
                                             Petugas
+                                        </Link>
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+
+                {petugas_bentrok.length > 0 && (
+                    <div className="rounded-xl border border-red-500/40 bg-red-50 p-4 text-sm text-red-900 dark:bg-red-950/40 dark:text-red-200">
+                        <p className="flex items-center gap-2 font-semibold">
+                            <CalendarX2 className="size-4 shrink-0" />
+                            {petugas_bentrok.length} petugas memegang jadwal yang bersamaan di TUK berbeda
+                        </p>
+                        <p className="mt-1">
+                            Satu orang tidak bisa memindai di dua tempat sekaligus. Pastikan TUK tersebut punya petugas lain, kurangi TUK yang
+                            dipegang petugas, atau ubah salah satu jadwal.
+                        </p>
+                        <ul className="mt-3 space-y-2">
+                            {petugas_bentrok.map((p) => (
+                                <li key={p.ulid} className="flex items-start justify-between gap-3 rounded-lg bg-white/70 px-3 py-2 dark:bg-black/20">
+                                    <span className="min-w-0">
+                                        <span className="block font-medium">{p.nama}</span>
+                                        {p.bentrok.map((b) => (
+                                            <span key={b.jadwal.map((j) => j.ulid).join('-')} className="block text-xs opacity-80">
+                                                {uraianBentrok(b)}
+                                            </span>
+                                        ))}
+                                    </span>
+                                    <Button size="sm" variant="outline" className="shrink-0 bg-white/70 dark:bg-transparent" asChild>
+                                        <Link href={route('master.petugas-tuk.edit', p.ulid)}>
+                                            <Pencil />
+                                            Ubah TUK
                                         </Link>
                                     </Button>
                                 </li>
@@ -297,7 +343,26 @@ export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, 
                                             </div>
                                         </TableCell>
 
-                                        <TableCell className="text-sm whitespace-normal">{item.tuk ?? '-'}</TableCell>
+                                        <TableCell className="text-sm whitespace-normal">
+                                            {item.tuk.length === 0 ? (
+                                                <span className="text-muted-foreground">-</span>
+                                            ) : (
+                                                <ul className="space-y-0.5">
+                                                    {item.tuk.map((nama) => (
+                                                        <li key={nama}>{nama}</li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                            {item.bentrok.length > 0 && (
+                                                <span
+                                                    title={item.bentrok.map(uraianBentrok).join('\n')}
+                                                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-red-600/20 ring-inset dark:bg-red-950/50 dark:text-red-400"
+                                                >
+                                                    <CalendarX2 className="size-3" />
+                                                    {item.bentrok.length} jadwal bentrok
+                                                </span>
+                                            )}
+                                        </TableCell>
 
                                         <TableCell className="text-muted-foreground">{item.email ?? '-'}</TableCell>
 
@@ -347,7 +412,7 @@ export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, 
                                                     size="icon"
                                                     className="size-8 text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/50"
                                                     asChild
-                                                    title="Ubah akun atau pindah TUK"
+                                                    title="Ubah akun atau TUK yang dipegang"
                                                 >
                                                     <Link href={route('master.petugas-tuk.edit', item.ulid)}>
                                                         <Pencil />
@@ -393,8 +458,8 @@ export default function PetugasTukIndex({ petugas, filters, pilihan_tuk, stats, 
                 title="Hapus akun petugas TUK?"
                 description={
                     <>
-                        Akun <span className="text-foreground font-medium">{target?.nama}</span> ({target?.tuk}) akan dihapus permanen beserta akun
-                        loginnya.
+                        Akun <span className="text-foreground font-medium">{target?.nama}</span> ({target?.tuk.join(', ')}) akan dihapus permanen
+                        beserta akun loginnya.
                     </>
                 }
                 note="Petugas yang sudah pernah mencatat presensi tidak dapat dihapus; nonaktifkan akunnya bila tidak lagi bertugas."

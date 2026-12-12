@@ -6,7 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type Paginated, type RekapPresensi } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { MapPinOff } from 'lucide-react';
+import { CalendarX2, MapPinOff } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Pelaksanaan Asesmen', href: '/pelaksanaan' }];
 
@@ -24,14 +24,16 @@ interface JadwalItem {
     sudah_lewat: boolean;
     /** Hanya untuk admin: TUK jadwal ini belum punya petugas yang siap memindai. */
     tanpa_petugas: boolean;
+    /** Keterangan bentrok petugas (admin: tidak ada petugas bebas; petugas: dirinya sendiri bentrok). */
+    bentrok_petugas: string | null;
     rekap: RekapPresensi;
 }
 
 interface IndexProps {
     jadwal: Paginated<JadwalItem>;
     filters: { waktu: Waktu | null };
-    /** Nama TUK tempat petugas bertugas; null untuk admin dan asesor. */
-    tuk_saya: string | null;
+    /** Nama TUK yang dipegang petugas; null untuk admin dan asesor. */
+    tuk_saya: string[] | null;
 }
 
 const SEMUA = 'semua';
@@ -77,7 +79,7 @@ export default function PelaksanaanIndex({ jadwal, filters, tuk_saya }: IndexPro
                     <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{petugas ? 'Presensi Peserta' : 'Pelaksanaan Asesmen'}</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
                         {petugas
-                            ? `Jadwal uji di ${tuk_saya ?? 'TUK Anda'}. Pada hari pelaksanaan, buka jadwalnya lalu pindai E-ID Card setiap peserta yang datang.`
+                            ? `Jadwal uji di ${tuk_saya?.length ? tuk_saya.join(', ') : 'TUK Anda'}. Pada hari pelaksanaan, buka jadwalnya lalu pindai E-ID Card setiap peserta yang datang.`
                             : DESKRIPSI[isAdmin ? 'admin' : 'asesor']}
                     </p>
                 </div>
@@ -150,6 +152,15 @@ export default function PelaksanaanIndex({ jadwal, filters, tuk_saya }: IndexPro
                                                 <MapPinOff className="size-3" />
                                                 Belum ada petugas TUK
                                             </Link>
+                                        )}
+                                        {item.bentrok_petugas && (
+                                            <>
+                                                <span className="mt-1 flex w-fit items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-red-600/20 ring-inset dark:bg-red-950/50 dark:text-red-400">
+                                                    <CalendarX2 className="size-3" />
+                                                    Petugas bentrok
+                                                </span>
+                                                <span className="mt-0.5 block text-xs text-red-700 dark:text-red-400">{item.bentrok_petugas}</span>
+                                            </>
                                         )}
                                     </TableCell>
                                     {semuaKelompok && <TableCell className="text-sm tabular-nums">{item.jumlah_kelompok}</TableCell>}

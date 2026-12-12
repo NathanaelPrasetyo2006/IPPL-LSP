@@ -1,5 +1,6 @@
 import InputError from '@/components/input-error';
 import ConfirmDeleteDialog from '@/components/master/confirm-delete-dialog';
+import BentrokPetugasAlert from '@/components/pelaksanaan/bentrok-petugas-alert';
 import { StatusJadwalBadge, StatusPenugasanBadge } from '@/components/pendaftaran/status-badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -9,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
-import { type BreadcrumbItem, type JadwalRingkas, type PenugasanRingkas, type SharedData } from '@/types';
+import { type BentrokPetugasJadwal, type BreadcrumbItem, type JadwalRingkas, type PenugasanRingkas, type SharedData } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
@@ -60,6 +61,7 @@ interface ShowJadwalProps {
     peserta: PesertaItem[];
     asesorOptions: AsesorOption[];
     kendalaTetapkan: string[];
+    bentrokPetugas: BentrokPetugasJadwal | null;
 }
 
 /** Plotting di layar: id_permohonan → id_penugasan (kosong = tidak dijadwalkan). */
@@ -79,7 +81,7 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 const plotAwal = (peserta: PesertaItem[]): Plot =>
     Object.fromEntries(peserta.map((p) => [p.id_permohonan, p.id_penugasan ? p.id_penugasan.toString() : '']));
 
-export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, kendalaTetapkan }: ShowJadwalProps) {
+export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, kendalaTetapkan, bentrokPetugas }: ShowJadwalProps) {
     const { errors } = usePage<SharedData & { errors: Record<string, string> }>().props;
     const draf = jadwal.bisa_diubah;
 
@@ -323,6 +325,8 @@ export default function ShowJadwal({ jadwal, penugasan, peserta, asesorOptions, 
                         </div>
                     </div>
                 )}
+
+                {bentrokPetugas && <BentrokPetugasAlert bentrok={bentrokPetugas} tuk={jadwal.tuk.nama} />}
 
                 {!draf && (
                     <div className="flex items-start gap-3 rounded-xl border border-emerald-500/40 bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
